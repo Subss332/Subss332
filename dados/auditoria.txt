@@ -1,0 +1,112 @@
+==============================================================================
+AUDITORIA DO LIVRE-ARBÍTRIO  (24 mundos x 2400 ticks, 96 vidas)
+==============================================================================
+
+1) A MENTE MUDA AS DECISÕES? (mudo só UMA coisa e meço a mudança na decisão)
+   mudança = quanto da probabilidade das ações muda de lugar (0% = nada, 100% = tudo)
+   o que mudei                              mudança média  momentos >5%   ação que mais ganha
+   fome (controle: deve mudar MUITO)                23.5%           77%   obter_comida
+   tristeza                                         17.4%           68%   dormir
+   alegria                                          17.1%           70%   obter_agua
+   inquietação (perguntas abertas)                  13.2%           61%   obter_comida
+   sentido da vida                                  18.0%           69%   dormir
+   ver o outro triste                               15.6%           64%   obter_agua
+   personalidade (oposta)                           29.8%           81%   comer
+   fé no Criador                                    11.1%           58%   obter_agua
+   crença sobre a pessoa (ruim -> boa)              21.6%           72%   obter_comida
+   dúvida existencial aberta                         8.0%           49%   desabafar
+   conclusões a que chegou                           7.4%           44%   obter_comida
+   bênçãos recebidas                                12.4%           62%   dormir
+
+2) PERSONALIDADE x ESTILO DE VIDA (correlação em 96 vidas; |r| > 0.20 = não é acaso)
+   curiosidade    obter_comida +0.33, conversar -0.25, construir +0.24, roubar +0.21
+   sociabilidade  propor_troca +0.25, chorar -0.24, roubar +0.20?, obter_pedra -0.19?
+   ganancia       obter_agua -0.27, roubar +0.26, obter_comida +0.22, construir +0.22
+   empatia        propor_troca -0.45, obter_ouro -0.37, descansar -0.35, buscar_livro +0.31
+   disciplina     buscar_livro -0.42, fabricar -0.34, obter_pedra -0.33, orar -0.28
+   disciplina x imprevisibilidade das escolhas: r = -0.86 (negativo = disciplinado é mais previsível)
+   imprevisibilidade média das escolhas: 0.24 (0 = robô, 1 = sorteio puro)
+
+3) INDIVIDUALIDADE: diferença média de estilo de vida entre 2 seres do mesmo mundo = 0.058 (0 = idênticos, 0.69 = nada em comum)
+   exemplo (mundo 1):
+     Caio  dormir 23%, obter_agua 18%, desabafar 14%, obter_comida 12%, refletir 11%
+     Davi  obter_comida 18%, dormir 14%, obter_agua 14%, refletir 14%, obter_ouro 13%
+     Lia   obter_agua 33%, dormir 18%, obter_comida 17%, desabafar 10%, refletir 7%
+     Maya  obter_agua 26%, dormir 21%, desabafar 19%, obter_comida 16%, refletir 4%
+   creem no Criador ao fim de 10 dias: 12/96
+   respostas diferentes para 'pra que serve tudo isso?':
+     30x  Talvez o sentido seja comer. É o que me faz bem.
+     13x  Talvez o sentido seja buscar água. É o que me faz bem.
+     10x  Talvez o sentido seja pensar na vida. É o que me faz bem.
+     9x  Talvez o sentido seja estar perto de Maya. É o que me faz be
+     8x  Talvez o sentido seja estar perto de Lia. É o que me faz bem
+     6x  Talvez o sentido seja estar perto de Davi. É o que me faz be
+
+4) INFLUÊNCIA ENTRE ELES (501 vezes algo/alguém tentou mudar a cabeça de alguém)
+   o que chegou até ele              vezes  aceitou  parcial rejeitou
+   conclusao vinda de pessoa           176      86%       0%      14%
+   duvida vinda de pessoa              167      74%       0%      26%
+   ideia vinda de pessoa               122       8%      20%      72%
+   ideia vinda de livro                 20      70%      30%       0%
+   quem JÁ acreditava e ouviu de novo: reforçou 16x, ficou abalado 0x
+   o quanto convence (p do juízo): mín 0.10  25% 0.31  mediana 0.73  75% 0.94  máx 1.00
+   do que depende o quanto ele aceita? (correlação; |r| > 0.1 com centenas de casos já é real)
+     afinidade      r = -0.56  (481 casos)
+     confianca      r = +0.04  (481 casos)
+     tristeza       r = +0.09  (501 casos)
+     inquietacao    r = +0.03  (501 casos)
+     sentido        r = -0.38  (501 casos)
+     curiosidade    r = +0.31  (501 casos)
+     sociabilidade  r = +0.60  (501 casos)
+     ganancia       r = +0.07  (501 casos)
+     empatia        r = -0.16  (501 casos)
+     disciplina     r = +0.08  (501 casos)
+   MESMA ideia, cabeças diferentes (quanto cada leitura/conversa convenceu):
+     fe              127x  p de 0.10 a 0.98  ->  aceitou 16, parcial 23, rejeitou 88
+     amizade           4x  p de 0.43 a 0.89  ->  aceitou 3, parcial 1, rejeitou 0
+     impermanencia     3x  p de 0.47 a 0.90  ->  aceitou 1, parcial 2, rejeitou 0
+     amor              3x  p de 0.24 a 0.71  ->  aceitou 1, parcial 2, rejeitou 0
+     questionar        3x  p de 0.20 a 0.76  ->  aceitou 1, parcial 2, rejeitou 0
+     liberdade         1x  p de 0.93 a 0.93  ->  aceitou 1, parcial 0, rejeitou 0
+     finitude          1x  p de 0.97 a 0.97  ->  aceitou 1, parcial 0, rejeitou 0
+
+5) FÉ NO CRIADOR E PENSAMENTO PRÓPRIO
+   ao fim: não crê / não conhece: 78, crê (>=50%): 12, em dúvida (5-50%): 6
+   conversões 17, perdas de fé 5, orações registradas 778
+   confiança nos PRÓPRIOS pensamentos (juízo dele): de 0.03 a 0.94, média 0.39
+     x curiosidade    r = +0.24
+     x sociabilidade  r = +0.48
+     x ganancia       r = +0.23
+     x empatia        r = +0.10
+     x disciplina     r = -0.11
+
+O QUE É DECIDIDO PELO CÉREBRO DE CADA UM (pesos evoluídos + aprendizado na vida)
+--------------------------------------------------------------------------
+- todas as ações (o que fazer a cada momento), com quem interagir, o que trocar, o que fabricar;
+- aceitar ou recusar: trocas, casamento, conversa, desabafo;
+- o quanto uma IDEIA convence (livro, pessoa, bênção) -> aceita, aceita em parte, ignora ou rejeita;
+- aceitar ou não a CONCLUSÃO de outro; "pegar" ou não a DÚVIDA de outro;
+- confiar ou não nas PRÓPRIAS respostas ao refletir;
+- crer ou não no Criador (e o quanto).
+O juízo enxerga: personalidade, tristeza, alegria, inquietação, sentido, a relação com quem fala,
+o quanto já acredita naquilo, QUAL é a ideia, se veio de livro, e as bênçãos que já sentiu.
+
+O QUE NÃO É DECIDIDO PELO CÉREBRO DELES (leis fixas, escritas por nós)
+--------------------------------------------------------------------------
+LEIS DO MUNDO (física): o que cada ação causa (beber mata a sede, tábua vale 3 pontos de casa,
+  roubo dá certo conforme a desconfiança da vítima, desmaio, regeneração de recursos, receitas).
+CORPO: desmaio de cansaço obriga a dormir; fome/sede zeradas tiram saúde; tristeza cansa.
+MOVIMENTO: "buscar X" e as ações sociais andam até o alvo sozinhas (como andar sem pensar em cada passo).
+TEMPERAMENTO (genética): o que cada personalidade sente como prazer (o curioso gosta de novidade
+  e leitura, o sociável sofre mais com solidão, o ganancioso valoriza riqueza, o empático sente a dor
+  de quem ama, a disciplina deixa as escolhas menos impulsivas).
+EMOÇÃO: tristeza/alegria vêm da comparação "como estou x como costumo estar" (ninguém escolhe sentir).
+PENSAMENTOS INVOLUNTÁRIOS: as perguntas surgem sozinhas quando a mente detecta contradições
+  (limiares fixos); ruminar acontece ao acaso, mais quando triste.
+CRENÇAS SOBRE A PRÓPRIA VIDA: tiradas da memória por estatística (limiares fixos); o conteúdo vem da vida dele.
+VALOR DOS ITENS: uma fórmula minha resume "quanto este item vale pra mim agora" (entra na avaliação de trocas).
+COMO A INFLUÊNCIA SE MISTURA: livro pesa 1.0, pessoa 0.6, conversa casual 0.3; ideia esquecida perde
+  0.01% de força por tick; orar reforça a fé; quem crê muito fala do que crê (10% x força por conversa);
+  quem escuta um desabafo responde com a ideia em que MAIS acredita. O QUANTO convence é sempre o juízo dele.
+EFEITO DAS IDEIAS: o que cada ideia faz na mente é fixo, mas proporcional ao quanto ele acredita.
+FRASES: os textos dos pensamentos são modelos prontos; QUANDO e QUAL pensamento surge vem da mente dele.
