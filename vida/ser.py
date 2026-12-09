@@ -574,7 +574,8 @@ class Ser:
             self._afinidade(t, self, -0.1)
             t.rel[self.id][1] = max(0.0, t.rel[self.id][1] - 0.15)
         visto = f" (visto por {', '.join(t.nome for t in testemunhas)})" if testemunhas else ""
-        if self.rng.random() < 0.6:
+        chance = 0.15 + 0.6 * o.rel[self.id][1]     # quem desconfia de você vigia as coisas dele
+        if self.rng.random() < chance:
             i = int(self.rng.choice(tem))
             if not self._pegar(ITENS[i]):
                 return False
@@ -585,7 +586,10 @@ class Ser:
             return True
         self._afinidade(o, self, -0.2)
         o.rel[self.id][1] = max(0.0, o.rel[self.id][1] - 0.2)
-        self.sim.evento("roubo", f"{o.nome} pegou {self.nome} tentando roubar{visto}")
+        self.saude = max(0.0, self.saude - 0.1)          # foi pego: briga
+        self.nec[ENERGIA] = max(0.0, self.nec[ENERGIA] - 0.1)
+        o.nec[ENERGIA] = max(0.0, o.nec[ENERGIA] - 0.05)
+        self.sim.evento("roubo", f"{o.nome} pegou {self.nome} tentando roubar e brigaram{visto}")
         return False
 
     # ================= metabolismo =================
