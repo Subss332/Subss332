@@ -20,10 +20,15 @@ from . import mundo as M
 CEL = 18
 MAPA_W, MAPA_H = LARGURA * CEL, ALTURA * CEL
 PAINEL_W = 560
-INFO_H = 190
+INFO_H = 190 + 16
 TELA_W, TELA_H = MAPA_W + PAINEL_W, MAPA_H + INFO_H
 
-COR_SER = [(40, 200, 255), (60, 120, 255), (255, 80, 200), (255, 70, 70)]
+COR_SER = [(40, 200, 255), (60, 120, 255), (255, 80, 200), (255, 70, 70), (120, 230, 120), (255, 200, 60),
+           (200, 140, 255), (255, 150, 90), (90, 230, 210), (230, 230, 230), (170, 200, 60), (255, 120, 160)]
+
+
+def cor(s):
+    return COR_SER[s.id % len(COR_SER)]
 COR_TERRENO = {M.AGUA: (60, 110, 200), M.ARVORE: (40, 140, 60), M.ROCHA: (130, 130, 130),
                M.ARBUSTO: (120, 200, 80), M.OURO: (230, 190, 40)}
 LETRA_TERRENO = {M.AGUA: "~", M.ARVORE: "T", M.ROCHA: "^", M.ARBUSTO: "*", M.OURO: "$"}
@@ -194,7 +199,7 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
         cx, cy = s.x * CEL + CEL // 2, s.y * CEL + CEL // 2
         if s.conjuge is not None:
             pygame.draw.circle(tela, (255, 215, 0), (cx, cy), 9, 2)
-        pygame.draw.circle(tela, COR_SER[s.id], (cx, cy), 6)
+        pygame.draw.circle(tela, cor(s), (cx, cy), 6)
         pygame.draw.circle(tela, (0, 0, 0), (cx, cy), 6, 1)
         if s.id == sel:
             pygame.draw.circle(tela, (255, 255, 255), (cx, cy), 12, 1)
@@ -208,7 +213,7 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
         by = max(0, cy - 22)
         fundo = (255, 255, 255) if s.mente.tristeza < 0.45 else (170, 190, 255)
         pygame.draw.rect(tela, fundo, (bx, by, img.get_width() + 4, 14))
-        pygame.draw.rect(tela, COR_SER[s.id], (bx, by, img.get_width() + 4, 14), 1)
+        pygame.draw.rect(tela, cor(s), (bx, by, img.get_width() + 4, 14), 1)
         tela.blit(img, (bx + 2, by + 1))
 
     # ---- barra de status ----
@@ -224,7 +229,7 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
     mt = s.mente
     y0 = MAPA_H + 42
     _txt(tela, fonte, f"{s.nome} ({s.sexo})  pos ({s.x},{s.y})  saúde {s.saude:.2f}  bem {s.bem:.2f}  "
-                      f"cônjuge {sim.seres[s.conjuge].nome if s.conjuge is not None else '-'}", 6, y0, COR_SER[s.id])
+                      f"cônjuge {sim.seres[s.conjuge].nome if s.conjuge is not None else '-'}", 6, y0, cor(s))
     for i, (n, v) in enumerate(zip(NECESSIDADES + ["tristeza", "alegria", "sentido"],
                                    list(s.nec) + [mt.tristeza, mt.alegria, mt.sentido])):
         _txt(tela, fonte_p, n, 6 + i * 105, y0 + 18)
@@ -247,6 +252,16 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
           (f"duvida ({100 * mt.f('fe'):.0f}%)" if mt.duvidou or mt.f("fe") > 0 else "não conhece"))
     _txt(tela, fonte_p, f"personalidade: {tr}   temperatura {s.temperatura:.2f}   fé: {fe}  bênçãos {mt.bencaos}",
          6, y0 + 126)
+    fam = []
+    if s.pais:
+        fam.append("filho(a) de " + " e ".join(sim.seres[p].nome for p in s.pais) + ("" if s.adulto else " (criança)"))
+    if s.filhos:
+        fam.append("filhos: " + ", ".join(sim.seres[f].nome for f in s.filhos))
+    if s.gravidez is not None:
+        fam.append(f"GRÁVIDA de {sim.seres[s.gravidez[0]].nome}")
+    sd = f"saudade {mt.saudade:.2f}" + (f" de {sim.seres[mt.saudade_de].nome}" if mt.saudade_de is not None else "")
+    _txt(tela, fonte_p, f"{sd}   ciúme {mt.ciume:.2f}   abrigo {s.abrigo():.0%}   " + "  |  ".join(fam), 6, y0 + 142,
+         (255, 180, 200))
 
     # ---- painel lateral ----
     px = MAPA_W + 8
@@ -260,7 +275,7 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
     elif aba == 2:
         for o in sim.seres:
             c = o.cerebro
-            linhas.append((f"== {o.nome}  ação: {o.ultima_acao}  ok={o.sucesso}", COR_SER[o.id]))
+            linhas.append((f"== {o.nome}  ação: {o.ultima_acao}  ok={o.sucesso}", cor(o)))
             if c.memoria is not None:
                 _, a, p, v = c.memoria
                 top = np.argsort(p)[::-1][:4]

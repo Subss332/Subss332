@@ -2,7 +2,7 @@
 from collections import Counter, deque
 import numpy as np
 
-from .config import NOMES, ITENS, TRACOS
+from .config import NOMES, NOMES_FILHOS, ITENS, TRACOS
 from .mundo import Mundo
 from .ser import Ser
 
@@ -20,12 +20,46 @@ class Simulacao:
         tr = self.rng.random((len(genomas), len(TRACOS))) if tracos is None else np.asarray(tracos)
         self.seres = [Ser(i, nome, sexo, g, tr[i], self, aprender)
                       for i, (g, (nome, sexo)) in enumerate(zip(genomas, NOMES))]
-        self.compat = 1 - np.abs(tr[:, None, :] - tr[None, :, :]).mean(axis=2)
         for a in self.seres:
             for b in self.seres:
-                if a is not b:
-                    atr = np.clip(0.2 + 0.5 * self.compat[a.id][b.id] + self.rng.normal(0, 0.2), 0, 1)
+                if a is not b:   # a atração inicial é só uma faísca; o resto vem da história vivida juntos
+                    atr = np.clip(0.15 + 0.3 * self.compat(a, b) + self.rng.normal(0, 0.2), 0, 1)
                     a.rel[b.id] = np.array([0.0, 0.5, atr])
+
+    def compat(self, a, b):
+        return 1 - float(np.abs(a.tracos_vet - b.tracos_vet).mean())
+
+    def parentes(self, a, b):
+        return (a.id in b.pais or b.id in a.pais or
+                (bool(a.pais) and bool(set(a.pais) & set(b.pais))))
+
+    def nascer(self, mae, pai):
+        """Um filho: genes misturados dos dois (com mutação). A personalidade também é herdada, com variação."""
+        from .ser import Ser
+        g = mae.genoma.cruzar(pai.genoma, self.rng).mutar(self.rng, 0.03)
+        m = self.rng.random(len(TRACOS)) < 0.5
+        tr = np.clip(np.where(m, mae.tracos_vet, pai.tracos_vet) + self.rng.normal(0, 0.1, len(TRACOS)), 0, 1)
+        sexo = "M" if self.rng.random() < 0.5 else "F"
+        usados = {s.nome for s in self.seres}
+        livres = [n for n in NOMES_FILHOS[sexo] if n not in usados] or [f"Filho{len(self.seres)}"]
+        f = Ser(len(self.seres), livres[0], sexo, g, tr, self, mae.cerebro.aprender)
+        f.x, f.y = mae.x, mae.y
+        f.pais = (mae.id, pai.id)
+        f.nasceu = self.mundo.tick
+        for o in self.seres:
+            o.rel[f.id] = np.array([0.0, 0.5, 0.0])
+            f.rel[o.id] = np.array([0.0, 0.5, 0.0])
+        for p in (mae, pai):
+            p.rel[f.id] = np.array([0.7, 0.9, 0.0])     # amor de pai e mãe
+            f.rel[p.id] = np.array([0.6, 0.9, 0.0])
+            p.filhos.append(f.id)
+            p.mente.sentido = min(1.0, p.mente.sentido + 0.3)
+            p.mente.alegria = min(1.0, p.mente.alegria + 0.5)
+        mae.marcar_momento(pai, 3.0)
+        pai.marcar_momento(mae, 3.0)
+        self.seres.append(f)
+        self.evento("nascimento", f"NASCEU {f.nome} ({sexo}), filho de {mae.nome} e {pai.nome}")
+        return f
 
     # ---------- tempo ----------
     def passo(self):
@@ -112,7 +146,7 @@ class Simulacao:
 
     # ---------- resultado ----------
     def aptidao(self, ticks):
-        return [s.soma_bem / ticks for s in self.seres]
+        return [s.soma_bem / ticks for s in self.seres[:4]]        # os 4 fundadores (os genomas avaliados)
 
     def resumo(self):
         linhas = [f"Dia {self.mundo.dia}, hora {self.mundo.hora}"]

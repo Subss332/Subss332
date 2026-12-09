@@ -40,7 +40,7 @@ INFINITIVO = {
     "presentear": "dar presentes", "propor_troca": "negociar", "propor_casamento": "pedir alguém em casamento",
     "divorciar": "me separar", "ensinar": "ensinar", "roubar": "roubar", "descansar": "ficar parado",
     "refletir": "pensar na vida", "ler": "ler", "buscar_livro": "procurar livros", "escrever": "escrever",
-    "desabafar": "desabafar", "dar_livro": "emprestar livros", "chorar": "chorar", "orar": "orar", "guardar": "guardar coisas em casa", "retirar": "pegar coisas guardadas",
+    "desabafar": "desabafar", "dar_livro": "emprestar livros", "chorar": "chorar", "orar": "orar", "guardar": "guardar coisas em casa", "intimidade": "ficar junto de alguém", "retirar": "pegar coisas guardadas",
 }
 DOR = {"fome": "a fome", "sede": "a sede", "energia": "o cansaço", "social": "a solidão",
        "conforto": "o desconforto"}
@@ -87,6 +87,14 @@ class Mente:
         self.ideias = set()                   # as que ele de fato adotou (força >= 0.5)
         self.ja_disse = set()                 # reações já ditas em voz alta (não repetir)
         self.resolvido_em = {}
+        # amor
+        self.momentos = {}                    # id -> peso da história vivida juntos
+        self.longe_desde = {}                 # id -> tick em que se afastou de quem ama
+        self.saudade = 0.0
+        self.saudade_de = None
+        self.ciume = 0.0
+        self.ultimo_ciume = -999
+        self.ultima_saudade = -999
         self.recentes = deque(maxlen=6)       # (tick, o que aconteceu comigo)
         self.causa = None
         self.diario = []                      # (dia, hora, texto)
@@ -137,6 +145,7 @@ class Mente:
         self.tristeza = clip01(self.tristeza * dec + neg)
         self.alegria = clip01(self.alegria * 0.99 + pos)
         self.sentido *= 0.9995
+        self.ciume *= 0.995
         if neg > 0 and self.causa is None:
             self.causa = self._atribuir()
         if self.tristeza < 0.1:
@@ -162,6 +171,39 @@ class Mente:
         if not s.sucesso:
             return f"não conseguir {INFINITIVO[s.ultima_acao]}"
         return None
+
+    def sentir_saudade(self):
+        """Sentir falta de quem se ama quando está longe (ou se foi)."""
+        s = self.ser
+        maior, quem = 0.0, None
+        for j, r in s.rel.items():
+            o = s.sim.seres[j]
+            familia = j in s.pais or j in s.filhos
+            ama = max(r[2], 0.9 if s.conjuge == j else 0.0, 0.8 * max(r[0], 0) if familia else 0.0)
+            if ama < 0.5:                           # saudade é de quem se ama de verdade, não de conhecidos
+                continue
+            longe = not o.vivo or max(abs(o.x - s.x), abs(o.y - s.y)) > 12
+            if not longe:
+                self.longe_desde.pop(j, None)
+                continue
+            ini = self.longe_desde.setdefault(j, self.tick)
+            v = ama * min(1.0, (self.tick - ini) / 720)
+            if v > maior:
+                maior, quem = v, o
+        self.saudade = maior
+        self.saudade_de = quem.id if quem is not None else None
+        if maior > 0.5 and self.tick - self.ultima_saudade > 720:
+            self.ultima_saudade = self.tick
+            self.pensar_alto(f"Sinto falta de {quem.nome}." if quem.vivo else f"{quem.nome} não volta mais...", "saudade")
+
+    def sentir_ciume(self, amado, rival, quanto):
+        self.ciume = clip01(self.ciume + quanto)
+        s = self.ser
+        s.rel[rival.id][0] = max(-1.0, s.rel[rival.id][0] - 0.03 * quanto)
+        self.lembrar(f"ver {amado.nome} com {rival.nome}")
+        if self.ciume > 0.3 and self.tick - self.ultimo_ciume > 240:
+            self.ultimo_ciume = self.tick
+            self.pensar_alto(f"Vi {amado.nome} com {rival.nome}... isso me corrói por dentro.", "ciume")
 
     def consolar(self, quanto):
         self.tristeza = clip01(self.tristeza - quanto)
@@ -276,7 +318,7 @@ class Mente:
                 self.perguntar("livre", f"Eu sabia que {INFINITIVO[ACOES[a]]} não me faz bem e fiz mesmo assim. "
                                         "Eu escolho o que faço... ou alguma coisa escolhe por mim?")
         outros = [o for o in s.sim.seres if o is not s]
-        if self.n_reflexoes >= 2 and outros and max(s.sim.compat[s.id][o.id] for o in outros) < 0.68:
+        if self.n_reflexoes >= 2 and outros and max(s.sim.compat(s, o) for o in outros) < 0.68:
             self.perguntar("eu", "Por que eu sou tão diferente dos outros?")
         for o in outros:
             if (s.rel[o.id][2] > 0.65 and s.rel[o.id][0] > 0.2 and s.conjuge is None

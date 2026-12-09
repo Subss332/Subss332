@@ -70,7 +70,7 @@ def _mundo(args):
     for t in range(ticks):
         sim.passo()
         if t >= 100 and t % 40 == 0:
-            for s in sim.seres:
+            for s in sim.seres[:4]:
                 x, h = s.perceber(), s.cerebro.h.copy()
                 p0 = _politica(s, x, h)
                 nz = p0[p0 > 0]
@@ -83,7 +83,7 @@ def _mundo(args):
                     tv[nome].append(0.5 * float(np.abs(pa - pb).sum()))
                     ganho[nome] += pb - pa
     seres = []
-    for s in sim.seres:
+    for s in sim.seres[:4]:                     # os 4 fundadores (filhos nascidos ficam de fora das contas)
         tot = sum(s.cont.values())
         cota = np.array([s.cont[a] / tot for a in ACOES])
         seres.append({"nome": s.nome, "tracos": s.tracos_vet.copy(), "cota": cota,

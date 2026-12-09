@@ -60,12 +60,14 @@ ACOES = [
     "orar",
     # casa como depósito
     "guardar", "retirar",
+    # vida a dois
+    "intimidade",
 ]
 NOME_CRIADOR = "o Criador"          # troque pelo nome que quiser
 A = {n: i for i, n in enumerate(ACOES)}
 N_ACOES = len(ACOES)
 ACOES_SOCIAIS = {"conversar", "presentear", "propor_troca", "propor_casamento", "ensinar", "roubar",
-                 "desabafar", "dar_livro"}
+                 "desabafar", "dar_livro", "intimidade"}
 
 FALAS = {
     "explorar": "vou explorar lugares que não conheço",
@@ -98,15 +100,23 @@ FALAS = {
     "orar": "vou orar ao Criador",
     "guardar": "vou guardar coisas em casa",
     "retirar": "vou pegar coisas que guardei em casa",
+    "intimidade": "quero ficar junto de alguém",
 }
 
 # ---------------- Os 4 seres ----------------
 NOMES = [("Caio", "M"), ("Davi", "M"), ("Lia", "F"), ("Maya", "F")]
+NOMES_FILHOS = {"M": ["Theo", "Noah", "Ravi", "Enzo", "Levi", "Gael", "Iuri", "Otto", "Benício", "Joaquim"],
+                "F": ["Aurora", "Iara", "Luna", "Cecília", "Jade", "Alice", "Elisa", "Nina", "Maitê", "Helena"]}
+# ---------------- Reprodução (biologia; DECIDIR ter intimidade é sempre escolha dos dois) ----------------
+GRAVIDEZ_TICKS = 720        # 3 dias
+ADULTO_DIAS = 6             # filhos viram adultos com 6 dias de vida
+CHANCE_CONCEPCAO = 0.12     # por intimidade entre homem e mulher adultos, não parentes
+MAX_POP = 12                # a fertilidade cai conforme o mundo enche
 
 # ---------------- Cérebro ----------------
-N_ENTRADAS = 73                 # 49 corpo/mundo + 5 personalidade + 14 mente + 5 estação/carga/estoque
+N_ENTRADAS = 77                 # 49 corpo/mundo + 5 personalidade + 14 mente + 5 estação/carga/estoque + 4 amor/família
 N_OCULTOS = 24
 N_SAIDAS = N_ACOES + N_ITENS * 2 + N_RECEITAS + 3 + 1   # ações | dar | querer | receita | pessoa | valor
 N_IDEIAS_AVAL = 8               # = número de ideias (vida/livros.py confere)
-N_ENT_AVAL = 28 + N_IDEIAS_AVAL # propostas + ideias/conclusões/dúvidas + emoções + personalidade
+N_ENT_AVAL = 29 + N_IDEIAS_AVAL # propostas + ideias/conclusões/dúvidas + emoções + personalidade + intimidade (último)
 N_OC_AVAL = 8

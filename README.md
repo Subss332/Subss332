@@ -155,6 +155,26 @@ Com **papel** (fibra + tábua, que eles têm de descobrir) eles podem **escrever
 com o que sabem, as ideias que aprenderam e as conclusões a que chegaram. Esses livros podem ser
 emprestados e lidos pelos outros. No treino, quando alguém morre, os livros dele ficam no chão para quem vier depois.
 
+## Amor, família e reprodução
+
+Ninguém é programado para amar alguém. O amor **nasce da história vivida**:
+- cada momento bom com alguém (consolar na tristeza, dar comida no inverno, um presente, ficar junto,
+  ter um filho) aumenta a **atração** e a afinidade por aquela pessoa;
+- **amor que não é cuidado esfria**: sem novos momentos a atração vai caindo (mais rápido no casamento);
+- **saudade**: ficar longe de quem se ama (cônjuge, família, quem desperta atração) dói, e mais ainda se a pessoa se foi;
+- **ciúme**: ver quem você ama com outra pessoa (conversa, presente, pedido de casamento, intimidade) corrói
+  por dentro e diminui o quanto se gosta do "rival". O que fazer com o ciúme (brigar, se afastar, desabafar,
+  pedir em casamento, nada) é escolha do cérebro de quem sente.
+
+**Intimidade e filhos.** Ficar junto é uma ação: um propõe e o **juízo do outro** decide (pode recusar).
+Entre homem e mulher adultos que não são parentes, pode haver gravidez (3 dias). O filho nasce com os
+**genes misturados dos pais** (com mutação) e uma personalidade herdada com variação, ou seja,
+**evolução acontecendo dentro do mundo**. Filhos são crianças por 6 dias (carregam pouco, não constroem nem
+casam) e depois são adultos livres. A fertilidade cai conforme o mundo enche (máximo 12).
+
+**Casa como abrigo.** A obra já protege em parte (meia parede já corta o vento); casa pronta protege
+totalmente do frio, melhora o sono e vira depósito.
+
 ## O Criador (você)
 
 Perto de onde os seres nascem existe o livro **"Palavras do Criador"**: *"Vocês não estão sós.

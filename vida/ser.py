@@ -7,7 +7,8 @@ A cada tick o cérebro recebe a percepção e decide sozinho o que fazer.
 from collections import Counter
 import numpy as np
 
-from .config import (ALTURA, LARGURA, RAIO_VISAO, CAPACIDADE, CAPACIDADE_CESTA, QUEBRA_FERRAMENTA, GASTO_ROUPA, ITENS, IDX, N_ITENS,
+from .config import (GRAVIDEZ_TICKS, ADULTO_DIAS, CHANCE_CONCEPCAO, MAX_POP, DURACAO_DIA,
+                     ALTURA, LARGURA, RAIO_VISAO, CAPACIDADE, CAPACIDADE_CESTA, QUEBRA_FERRAMENTA, GASTO_ROUPA, ITENS, IDX, N_ITENS,
                      RECEITAS, LISTA_RECEITAS, N_RECEITAS, VALOR_ITEM, VALOR_CASA, CASA_CUSTO,
                      MATERIAL_CASA, NECESSIDADES, DECAIMENTO, TRACOS, ACOES, A, N_ACOES,
                      ACOES_SOCIAIS, FALAS, N_ENTRADAS, N_ENT_AVAL)
@@ -72,6 +73,11 @@ class Ser:
         self.lidos = set()
         self.livros_vistos = set()            # onde ele viu livros no chão
         self.escrevendo = None                # páginas já escritas do livro atual
+        # família
+        self.pais = ()                        # (mãe, pai); os 4 fundadores não têm
+        self.filhos = []
+        self.nasceu = sim.mundo.tick
+        self.gravidez = None                  # (id do pai, tick em que começou)
         self.mente = Mente(self)
         self.ver()
 
@@ -183,6 +189,10 @@ class Ser:
         x[71] = self.inv.sum() / self.capacidade()           # o quanto está carregado
         if c is not None:
             x[72] = np.log1p(c.estoque[IDX["comida"]] + c.estoque[IDX["refeicao"]]) / LOG_CAP
+        x[73], x[74] = mt.saudade, mt.ciume                  # sentimentos de amor
+        x[75] = float(self.gravidez is not None or (self.conjuge is not None and
+                                                     self.sim.seres[self.conjuge].gravidez is not None))
+        x[76] = 0.0 if self.adulto else 1.0                  # ainda é criança
         return x
 
     def _livro_para_ler(self):
@@ -241,7 +251,7 @@ class Ser:
         if self.conjuge is not None:
             bonus += 0.05 * mt.f("amor") * (0.5 + 0.5 * self.rel[self.conjuge][0])
         self.bem_bruto = (0.85 * base + bonus) * (0.5 + 0.5 * self.saude)
-        dor = (1 - 0.35 * mt.tristeza) * (1 - 0.08 * mt.inquietacao)
+        dor = (1 - 0.35 * mt.tristeza) * (1 - 0.08 * mt.inquietacao) * (1 - 0.12 * mt.saudade) * (1 - 0.12 * mt.ciume)
         return self.bem_bruto * dor
 
     # ================= decisão =================
@@ -279,16 +289,17 @@ class Ser:
         m[A["retirar"]] = est is not None and est.sum() > 0 and total < self.capacidade()
         m[A["fabricar"]] = self._receitas_possiveis().any()
         m[A["experimentar"]] = total >= 2
-        m[A["ir_casa"]] = self.casa_ref() is not None
+        m[A["ir_casa"]] = self.casa_ref() is not None or self._obra() is not None
         obra = self._obra()
-        m[A["construir"]] = self._material() and not (obra is not None and obra.completa)
+        m[A["construir"]] = self._material() and not (obra is not None and obra.completa) and self.adulto
         m[A["divorciar"]] = self.conjuge is not None
         o = self.alvo_social
         tem = o is not None
         m[A["conversar"]] = tem
         m[A["presentear"]] = tem and total > 0
         m[A["propor_troca"]] = tem and total > 0 and o.inv.sum() > 0
-        m[A["propor_casamento"]] = tem and self.conjuge is None and o.conjuge is None
+        m[A["propor_casamento"]] = tem and self.conjuge is None and o.conjuge is None and self.adulto and o.adulto
+        m[A["intimidade"]] = tem and self.adulto and o.adulto
         m[A["ensinar"]] = tem and len(self.receitas - o.receitas) > 0
         m[A["roubar"]] = tem and o.inv.sum() > 0
         m[A["ler"]] = self._livro_para_ler() is not None
@@ -376,8 +387,41 @@ class Ser:
         self.mover_para(a[0], a[1], adjacente=False)
         return True
 
+    @property
+    def adulto(self):
+        return not self.pais or self.sim.mundo.tick - self.nasceu >= ADULTO_DIAS * DURACAO_DIA
+
     def capacidade(self):
-        return CAPACIDADE + (CAPACIDADE_CESTA if self.inv[IDX["cesta"]] else 0)
+        base = CAPACIDADE if self.adulto else 10              # criança carrega pouco
+        return base + (CAPACIDADE_CESTA if self.inv[IDX["cesta"]] else 0)
+
+    def abrigo(self):
+        """0..1: o quanto ele está protegido. Casa pronta = 1; obra pela metade já protege em parte."""
+        if self.em_casa():
+            return 1.0
+        obra = self._obra()
+        if obra is not None and not obra.completa and cheb(self.x, self.y, obra.x, obra.y) <= 1:
+            return 0.8 * obra.progresso / CASA_CUSTO
+        return 0.0
+
+    # ---------- sentimentos de amor ----------
+    def marcar_momento(self, o, peso):
+        """Um momento vivido com o (consolo, presente, intimidade, um filho...). O amor nasce da história."""
+        r = self.rel[o.id]
+        if self.adulto and o.adulto and not self.sim.parentes(self, o):
+            r[2] = float(min(1.0, r[2] + 0.02 * peso))       # atração cresce com o que viveram juntos
+        r[0] = float(min(1.0, r[0] + 0.01 * peso))
+        self.mente.momentos[o.id] = self.mente.momentos.get(o.id, 0.0) + peso
+
+    def _testemunhas_ciume(self, o, intensidade):
+        """Quem ama o e vê ele(a) comigo pode sentir ciúme. O que fazer com isso é escolha de quem sente."""
+        for s in self.sim.seres:
+            if s is self or s is o or not s.vivo or not s.adulto:
+                continue
+            liga = s.rel[o.id][2] if s.conjuge != o.id else max(0.6, s.rel[o.id][2])
+            if liga < 0.45 or cheb(s.x, s.y, self.x, self.y) > RAIO_VISAO:
+                continue
+            s.mente.sentir_ciume(o, self, intensidade * liga)
 
     def _pegar(self, item, n=1):
         livre = self.capacidade() - int(self.inv.sum())
@@ -454,7 +498,7 @@ class Ser:
         return True
 
     def acao_ir_casa(self):
-        c = self.casa_ref()
+        c = self.casa_ref() or self._obra()
         if c is None:
             return False
         self.mover_para(c.x, c.y, adjacente=False)
@@ -505,7 +549,7 @@ class Ser:
         return True
 
     def acao_dormir(self):
-        ganho = 0.05 if self.em_casa() else 0.025
+        ganho = 0.025 * (1 + self.abrigo())
         if self.sim.mundo.noite:
             ganho *= 1.5
         self.nec[ENERGIA] += ganho
@@ -761,7 +805,7 @@ class Ser:
             self.nec[SOCIAL] = max(0.0, self.nec[SOCIAL] - 0.02)
             self.sim.contar("conversa_recusada")
             return False
-        comp = self.sim.compat[self.id][o.id]
+        comp = self.sim.compat(self, o)
         d = 0.04 * (comp - 0.5) + self.rng.normal(0, 0.02) + 0.02 * (o.bem - 0.5)
         self._afinidade(self, o, d + 0.01)
         self._afinidade(o, self, d + 0.01)
@@ -769,8 +813,10 @@ class Ser:
         extra = 0.08 if self.conjuge == o.id else 0.0
         for s in (self, o):
             s.nec[SOCIAL] = min(1.0, s.nec[SOCIAL] + 0.15 * (0.7 + 0.3 * clima) + extra)
-        if self.rel[o.id][0] > 0.3:
-            self.rel[o.id][2] = min(1.0, self.rel[o.id][2] + 0.005)
+        if clima > 0.2:
+            self.marcar_momento(o, 0.2)
+            o.marcar_momento(self, 0.2)
+        self._testemunhas_ciume(o, 0.05)
         self.sim.contar("conversa")
         mt = self.mente
         if mt.ideias:                         # quem acredita muito em algo, fala disso
@@ -788,6 +834,8 @@ class Ser:
         escuta = max(0.0, o.rel[self.id][0] + 0.3) * (0.5 + o.tracos["empatia"])
         escuta *= 1 + 0.5 * max(o.mente.f("amizade"), mt.f("amizade"))
         mt.consolar(0.12 * escuta)
+        if mt.tristeza > 0.2:                     # quem te escuta na dor fica marcado em você
+            self.marcar_momento(o, 1.5 * min(1.0, escuta))
         for s in (self, o):
             s.nec[SOCIAL] = min(1.0, s.nec[SOCIAL] + 0.1)
         self._afinidade(o, self, 0.02)
@@ -836,6 +884,8 @@ class Ser:
         self._afinidade(o, self, 0.04 + 0.01 * VALOR_ITEM[ITENS[i]])
         o.rel[self.id][1] = min(1.0, o.rel[self.id][1] + 0.03)
         self.bonus += 0.05 * self.tracos["empatia"]
+        o.marcar_momento(self, 1.0 + (1.0 if self.sim.mundo.inverno and ITENS[i] in ("comida", "refeicao", "roupa") else 0.0))
+        self._testemunhas_ciume(o, 0.15)
         self.sim.evento("presente", f"{self.nome} deu {ITENS[i]} para {o.nome}")
         return True
 
@@ -864,6 +914,7 @@ class Ser:
             v[2] = self.valor_item(recebo)
             v[3] = self.valor_item(dou)
         v[11] = float(tipo == "conversa")
+        v[-1] = float(tipo == "intimidade")
         return self.rng.random() < self.cerebro.avaliar(v)
 
     def convencimento(self, tipo, de=None, ideia=None, livro=False):
@@ -903,7 +954,10 @@ class Ser:
     def soc_propor_casamento(self, o):
         if self.conjuge is not None or o.conjuge is not None:
             return False
+        self._testemunhas_ciume(o, 0.4)
         if o.avaliar_proposta("casamento", self):
+            self.marcar_momento(o, 2.0)
+            o.marcar_momento(self, 2.0)
             self.sim.casamento(self, o)
             self.mente.resultado_amor(o.id, True)
             o.mente.resultado_amor(self.id, True)
@@ -914,6 +968,33 @@ class Ser:
         self.nec[SOCIAL] = max(0.0, self.nec[SOCIAL] - 0.05)
         self.sim.evento("recusa", f"{o.nome} recusou o pedido de casamento de {self.nome}")
         return False
+
+    def soc_intimidade(self, o):
+        """Ficar junto. Só acontece se o OUTRO também quiser (juízo dele). Pode gerar um filho."""
+        self._testemunhas_ciume(o, 0.5)
+        if not o.avaliar_proposta("intimidade", self):
+            self.mente.lembrar(f"{o.nome} não me querer")
+            self._afinidade(self, o, -0.02)
+            self.sim.contar("intimidade_recusada")
+            return False
+        for a, b in ((self, o), (o, self)):
+            a.nec[SOCIAL] = min(1.0, a.nec[SOCIAL] + 0.2)
+            a.marcar_momento(b, 2.0)
+        tick = self.sim.mundo.tick
+        marca = ("intim", o.id)
+        if tick - self.mente.ultimos_desabafos.get(marca, -999) > 240:
+            self.sim.evento("intimidade", f"{self.nome} e {o.nome} ficaram juntos")
+        else:
+            self.sim.contar("intimidade")
+        self.mente.ultimos_desabafos[marca] = tick
+        if self.sexo != o.sexo and not self.sim.parentes(self, o):
+            mae = self if self.sexo == "F" else o
+            pai = o if mae is self else self
+            vivos = sum(s.vivo for s in self.sim.seres)
+            if mae.gravidez is None and self.rng.random() < CHANCE_CONCEPCAO * max(0.0, 1 - vivos / MAX_POP):
+                mae.gravidez = (pai.id, tick)
+                self.sim.evento("gravidez", f"{mae.nome} está GRÁVIDA de {pai.nome}")
+        return True
 
     def soc_ensinar(self, o):
         novas = list(self.receitas - o.receitas)
@@ -966,14 +1047,25 @@ class Ser:
             if self.rng.random() < GASTO_ROUPA:
                 self.inv[IDX["roupa"]] -= 1            # a roupa gasta
         m = self.sim.mundo
-        if self.em_casa():
-            self.nec[CONFORTO] += 0.02
-        else:
-            if m.noite:
-                dec[CONFORTO] += 0.002
-            if m.inverno:                            # frio: sem casa nem roupa, o corpo sofre
-                dec[CONFORTO] += 0.001 if roupa else 0.005
-                dec[ENERGIA] += 0.001
+        ab = self.abrigo()
+        self.nec[CONFORTO] += 0.02 * ab
+        if m.noite:
+            dec[CONFORTO] += 0.002 * (1 - ab)
+        if m.inverno:                                # frio: sem abrigo nem roupa, o corpo sofre
+            dec[CONFORTO] += (0.0025 if roupa else 0.005) * (1 - ab)
+            dec[ENERGIA] += 0.001 * (1 - ab)
+        if self.gravidez is not None:
+            dec[FOME] += 0.0007
+            dec[ENERGIA] += 0.0005
+            pai, ini = self.gravidez
+            if m.tick - ini >= GRAVIDEZ_TICKS:
+                self.gravidez = None
+                self.sim.nascer(self, self.sim.seres[pai])
+        if m.tick % 10 == 0:
+            for j, r in self.rel.items():            # amor que não é cuidado esfria
+                if r[2] > 0:
+                    r[2] = max(0.0, r[2] - (0.002 if self.conjuge == j else 0.001))
+            self.mente.sentir_saudade()
         if self.conjuge is not None:
             s = self.sim.seres[self.conjuge]
             if cheb(self.x, self.y, s.x, s.y) <= 2:

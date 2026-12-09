@@ -66,12 +66,12 @@ def desenhar(sim, mostrar_terreno=True):
         row = [FUNDO]
         for x in range(LARGURA):
             s = pos.get((x, y))
-            row.append(COR_SER[s.id] + s.nome[0] if s else _simbolo(m, x, y, mostrar_terreno))
+            row.append(COR_SER[s.id % len(COR_SER)] + s.nome[0] if s else _simbolo(m, x, y, mostrar_terreno))
         linhas.append("".join(row) + RESET)
 
     painel = []
     for s in sim.seres:
-        cor = COR_SER[s.id]
+        cor = COR_SER[s.id % len(COR_SER)]
         conj = sim.seres[s.conjuge].nome if s.conjuge is not None else "solteiro(a)"
         casa = "casa pronta" if s.casa is not None and s.casa.completa else (
             f"obra {s.casa.progresso}/12" if s.casa is not None else "sem casa")
