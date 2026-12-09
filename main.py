@@ -17,7 +17,10 @@ from vida.evolucao import treinar, carregar
 from vida.simulacao import Simulacao
 from vida.config import DURACAO_DIA, NOMES
 
-PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados")
+if getattr(sys, "frozen", False):          # rodando como VIDA.exe: salva ao lado do .exe
+    PASTA = os.path.join(os.path.dirname(sys.executable), "dados")
+else:
+    PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados")
 MUNDO_SALVO = os.path.join(PASTA, "mundo.pkl")
 CRONICA = os.path.join(PASTA, "cronica.txt")
 DIARIOS = os.path.join(PASTA, "diarios.txt")
@@ -167,4 +170,8 @@ def main():
 
 
 if __name__ == "__main__":
+    import multiprocessing
+    multiprocessing.freeze_support()        # necessário para o treino funcionar dentro do .exe
+    if len(sys.argv) == 1:                  # duplo clique: abre o visual
+        sys.argv.append("visual")
     sys.exit(main())

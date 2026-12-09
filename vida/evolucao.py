@@ -15,7 +15,15 @@ import json
 from .cerebro import Genoma, TAMANHO, layout_atual, migrar, LAYOUT_V1
 from .simulacao import Simulacao
 
+import sys
 ARQ = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dados", "cerebros.npz")
+if getattr(sys, "frozen", False):
+    # no .exe: usa os cérebros salvos ao lado do .exe se existirem (treino novo), senão os embutidos
+    _ao_lado = os.path.join(os.path.dirname(sys.executable), "dados", "cerebros.npz")
+    ARQ = _ao_lado if os.path.exists(_ao_lado) else ARQ
+    SALVAR_EM = _ao_lado
+else:
+    SALVAR_EM = ARQ
 
 
 def _avaliar(args):
@@ -26,7 +34,8 @@ def _avaliar(args):
     return sim.aptidao(ticks), dict(sim.stats)
 
 
-def salvar(populacao, aptidoes, geracao, caminho=ARQ):
+def salvar(populacao, aptidoes, geracao, caminho=None):
+    caminho = caminho or SALVAR_EM
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
     ordem = np.argsort(aptidoes)[::-1]
     np.savez_compressed(
@@ -103,4 +112,4 @@ def treinar(geracoes=40, populacao=32, ticks=2400, rodadas=2, semente=0,
                 filho = p1.cruzar(torneio(), rng) if rng.random() < 0.5 else p1.copia()
                 nova.append(filho.mutar(rng, sigma))
             pop = nova
-    mostrar(f"Cérebros salvos em {ARQ}")
+    mostrar(f"Cérebros salvos em {SALVAR_EM}")

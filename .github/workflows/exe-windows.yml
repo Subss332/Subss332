@@ -1,0 +1,32 @@
+name: Gerar VIDA.exe (Windows)
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: pip install numpy pygame pyinstaller
+      - name: Testar (simula 1 dia sem janela)
+        run: python main.py viver --dias 1
+      - name: Gerar o executável
+        run: pyinstaller --onefile --name VIDA --add-data "dados/cerebros.npz;dados" --hidden-import vida.visual main.py
+      - name: Montar pacote
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pacote | Out-Null
+          Copy-Item dist/VIDA.exe pacote/
+          Copy-Item README.md pacote/
+          Set-Content pacote/LEIA-ME.txt "Duplo clique em VIDA.exe para abrir o visual.`r`nPelo terminal: VIDA.exe viver --dias 10 | VIDA.exe treinar --geracoes 50 --continuar`r`nO mundo salvo, a cronica e os diarios ficam na pasta 'dados' ao lado do .exe."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VIDA-windows
+          path: pacote/

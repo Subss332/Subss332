@@ -3,3 +3,6 @@ dados/cronica.txt
 dados/diarios.txt
 __pycache__/
 *.pyc
+build/
+dist/
+*.spec
