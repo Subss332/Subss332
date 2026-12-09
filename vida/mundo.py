@@ -31,6 +31,7 @@ class Mundo:
         self.tick = 0
         self._gerar()
         self._espalhar_livros()
+        self._ruinas()
 
     # ---------- geração procedural ----------
     def _blob(self, cx, cy, raio, tipo, densidade):
@@ -68,6 +69,24 @@ class Mundo:
                 self.tipo.ravel()[i] = OURO
         self.tipo[cy - 1:cy + 2, cx - 1:cx + 2] = VAZIO
         self.qtd = MAX_QTD[self.tipo].copy()
+
+    def _ruinas(self):
+        """Os Antigos deixaram casas pela metade. Quem quiser pode tomar uma e terminar."""
+        cx, cy = LARGURA // 2, ALTURA // 2
+        feitas, tent = 0, 0
+        while feitas < 3 and tent < 500:
+            tent += 1
+            x, y = cx + int(self.rng.integers(-10, 11)), cy + int(self.rng.integers(-7, 8))
+            if self.dentro(x, y) and self.pode_construir(x, y):
+                c = self.nova_casa(x, y, -1)
+                c.progresso = 6
+                feitas += 1
+
+    def ruina_livre(self, x, y, raio):
+        for c in self.casas:
+            if c.dono == -1 and max(abs(c.x - x), abs(c.y - y)) <= raio:
+                return c
+        return None
 
     def _espalhar_livros(self):
         ouro = [(OURO, int(x), int(y)) for y, x in zip(*np.nonzero(self.tipo == OURO))]

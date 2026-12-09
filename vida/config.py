@@ -110,7 +110,7 @@ NOMES_FILHOS = {"M": ["Theo", "Noah", "Ravi", "Enzo", "Levi", "Gael", "Iuri", "O
 # ---------------- Reprodução (biologia; DECIDIR ter intimidade é sempre escolha dos dois) ----------------
 GRAVIDEZ_TICKS = 720        # 3 dias
 ADULTO_DIAS = 6             # filhos viram adultos com 6 dias de vida
-CHANCE_CONCEPCAO = 0.12     # por intimidade entre homem e mulher adultos, não parentes
+CHANCE_CONCEPCAO = 0.25     # por intimidade entre homem e mulher adultos, não parentes
 MAX_POP = 12                # a fertilidade cai conforme o mundo enche
 
 # ---------------- Cérebro ----------------

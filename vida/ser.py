@@ -566,10 +566,16 @@ class Ser:
         m = self.sim.mundo
         obra = self._obra()
         if obra is None:
-            if not m.pode_construir(self.x, self.y):
+            ruina = m.ruina_livre(self.x, self.y, RAIO_VISAO)
+            if ruina is not None:                 # aproveita uma ruína dos Antigos que está à vista
+                ruina.dono = self.id
+                obra = self.casa = ruina
+                self.sim.evento("obra", f"{self.nome} tomou uma ruína dos Antigos para reconstruir")
+            elif not m.pode_construir(self.x, self.y):
                 return False
-            obra = self.casa = m.nova_casa(self.x, self.y, self.id)
-            self.sim.evento("obra", f"{self.nome} começou a construir uma casa")
+            else:
+                obra = self.casa = m.nova_casa(self.x, self.y, self.id)
+                self.sim.evento("obra", f"{self.nome} começou a construir uma casa")
         if obra.completa:
             return False
         if cheb(self.x, self.y, obra.x, obra.y) > 1:
