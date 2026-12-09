@@ -104,6 +104,33 @@ def cmd_viver(args):
     print(f"Diários (o mundo interior de cada um) em {DIARIOS}")
 
 
+def cmd_visual(args):
+    try:
+        from vida import visual
+    except ImportError:
+        print("Precisa do pygame:  pip install pygame")
+        return 1
+    rng = np.random.default_rng(args.semente)
+    if args.continuar and os.path.exists(MUNDO_SALVO):
+        with open(MUNDO_SALVO, "rb") as f:
+            sim = pickle.load(f)
+    else:
+        sim = Simulacao(escolher_genomas(rng), semente=args.semente, aprender=True, modo_vida=True)
+
+    def salvar(s):
+        os.makedirs(PASTA, exist_ok=True)
+        with open(MUNDO_SALVO, "wb") as f:
+            pickle.dump(s, f)
+        with open(CRONICA, "w", encoding="utf-8") as f:
+            for d, h, tipo, txt in s.eventos:
+                f.write(f"dia {d:3d} hora {h:3d}  [{tipo}]  {txt}\n")
+        escrever_diarios(s, DIARIOS)
+
+    visual.rodar(sim, salvar)
+    salvar(sim)
+    print(sim.resumo())
+
+
 def main():
     p = argparse.ArgumentParser(description="VIDA — 4 seres autônomos")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -125,7 +152,13 @@ def main():
     v.add_argument("--continuar", action="store_true", help="continua o mundo salvo")
     v.add_argument("--semente", type=int, default=None)
 
+    w = sub.add_parser("visual", help="janela com tabuleiro + painel técnico (precisa de pygame)")
+    w.add_argument("--continuar", action="store_true")
+    w.add_argument("--semente", type=int, default=None)
+
     a = p.parse_args()
+    if a.cmd == "visual":
+        return cmd_visual(a)
     if a.cmd == "treinar":
         treinar(geracoes=a.geracoes, populacao=a.populacao, ticks=a.ticks, rodadas=a.rodadas,
                 sigma=a.sigma, continuar=a.continuar, semente=a.semente)

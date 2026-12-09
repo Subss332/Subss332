@@ -17,7 +17,10 @@ Requisitos: Python 3.10+ e numpy (`pip install numpy`).
 python main.py treinar --geracoes 150 --populacao 48
 python main.py treinar --geracoes 100 --continuar     # continua evoluindo de onde parou
 
-# 2) Soltar os 4 no mundo
+# 2) Visual de depuração (janela): pip install pygame
+python main.py visual                                # tabuleiro + pontinhos + painel técnico/bugs
+
+# 3) Soltar os 4 no mundo (terminal)
 python main.py viver --dias 10 --ver                  # mapa preto ao vivo no terminal
 python main.py viver --dias 10 --ver --sem-terreno    # mapa 100% preto: só os seres e as casas
 python main.py viver --dias 30                        # sem tela, relatório por dia
