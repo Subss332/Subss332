@@ -84,6 +84,7 @@ class Mente:
         self.n_reflexoes = 0
         self.hipotese_origem = False
         self.ultimo_choro = -999
+        self.ultimos_desabafos = {}
         self.amor_por = None
 
     # ---------------- utilidades ----------------

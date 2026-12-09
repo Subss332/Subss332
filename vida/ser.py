@@ -688,7 +688,13 @@ class Ser:
         txt = f"{self.nome} desabafou com {o.nome}"
         if chave:
             txt += f': "{mt.perguntas[chave]}"'
-        self.sim.evento("desabafo", txt)
+        marca = (o.id, chave)                     # não repetir o mesmo desabafo na crônica
+        tick = self.sim.mundo.tick
+        if tick - mt.ultimos_desabafos.get(marca, -999) > 60:
+            self.sim.evento("desabafo", txt)
+        else:
+            self.sim.contar("desabafo")
+        mt.ultimos_desabafos[marca] = tick
         if chave:
             ideias = RESPONDE.get(chave, set()) & o.mente.ideias
             if ideias:
