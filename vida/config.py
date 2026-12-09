@@ -95,8 +95,9 @@ FALAS = {
 NOMES = [("Caio", "M"), ("Davi", "M"), ("Lia", "F"), ("Maya", "F")]
 
 # ---------------- Cérebro ----------------
-N_ENTRADAS = 63                 # 49 corpo/mundo + 5 personalidade + 9 mente (tristeza, livros...)
+N_ENTRADAS = 68                 # 49 corpo/mundo + 5 personalidade + 14 mente (tristeza, fé, crenças...)
 N_OCULTOS = 24
 N_SAIDAS = N_ACOES + N_ITENS * 2 + N_RECEITAS + 3 + 1   # ações | dar | querer | receita | pessoa | valor
-N_ENT_AVAL = 12
+N_IDEIAS_AVAL = 8               # = número de ideias (vida/livros.py confere)
+N_ENT_AVAL = 28 + N_IDEIAS_AVAL # propostas + ideias/conclusões/dúvidas + emoções + personalidade
 N_OC_AVAL = 8

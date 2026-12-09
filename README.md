@@ -25,6 +25,9 @@ python main.py viver --dias 10 --ver                  # mapa preto ao vivo no te
 python main.py viver --dias 10 --ver --sem-terreno    # mapa 100% preto: só os seres e as casas
 python main.py viver --dias 30                        # sem tela, relatório por dia
 python main.py viver --dias 10 --continuar            # continua o MESMO mundo (eles lembram de tudo)
+
+# 4) Auditoria do livre-arbítrio (mede se as decisões vêm mesmo da mente e da personalidade)
+python main.py auditar                                # relatório em dados/auditoria.txt
 ```
 
 Ao sair (fim dos dias ou Ctrl+C), o mundo é salvo em `dados/mundo.pkl`, a história
@@ -110,8 +113,18 @@ como acontece com pessoas, e ele pode mudar de ideia depois.
 
 As respostas podem vir de **livros**, de **outra pessoa** (desabafando) ou da **própria experiência**.
 Nesse último caso cada um chega à própria conclusão; por exemplo, o sentido da vida de um pode ser
-"estar perto da Maya" e o de outro "construir". Dúvidas também **contagiam**: quem escuta um
+"estar perto da Maya" e o de outro "construir". Dúvidas também **podem contagiar**: quem escuta um
 desabafo existencial pode começar a se perguntar a mesma coisa.
+
+**Ninguém é obrigado a concordar.** Cada ideia tem uma **força** (o quanto ele acredita, de 0 a 100%).
+Quando um livro, uma pessoa ou uma experiência apresenta uma ideia, conclusão ou dúvida, quem decide
+o quanto aquilo convence é o **juízo** dele: uma parte do cérebro, moldada pela evolução, que enxerga
+a personalidade, o humor, as perguntas abertas, a relação com quem está falando, o quanto ele já
+acredita e qual é a ideia. Por isso às vezes ele aceita, às vezes aceita **em parte** ("faz algum
+sentido... mas não estou convencido"), às vezes rejeita, e às vezes fica até **mais contra**.
+Ideias que não são relidas, conversadas nem praticadas perdem força devagar. O efeito de cada ideia
+é proporcional ao quanto ele acredita nela. E o que ele pensa (fé, o que concluiu sobre cada pessoa,
+angústias abertas, bênçãos que sentiu) entra no cérebro e pesa nas decisões.
 
 **Livros.** No começo há 11 livros deixados pelos "Antigos" espalhados pelo mapa (aparecem como `B`).
 Ninguém sabe o que tem dentro antes de ler, e ninguém é obrigado a ler. Ler leva tempo e traz:
@@ -139,12 +152,14 @@ emprestados e lidos pelos outros. No treino, quando alguém morre, os livros del
 Perto de onde os seres nascem existe o livro **"Palavras do Criador"**: *"Vocês não estão sós.
 Eu, o Criador, fiz este mundo e cada um de vocês. Vivam, cresçam e evoluam, e eu os recompensarei."*
 
-- **Crer é escolha de cada um.** Quem está triste ou cheio de perguntas tende a aceitar; o curioso tende a duvidar.
-  Quem crê pode **pregar** aos outros nos desabafos, e quem ouve pode crer ou duvidar.
+- **Crer é escolha de cada um**, feita pelo juízo dele (não por uma fórmula). A fé tem força: dá para crer
+  muito, pouco, duvidar, ou perder a fé com o tempo. Quem crê fala disso nas conversas e nos desabafos,
+  e quem ouve pode crer, crer em parte ou rejeitar.
 - A fé responde às perguntas "Quem fez tudo isso?", "Pra que serve tudo isso?" e "O que acontece quando a gente apaga?".
 - **Orar** dá esperança e sentido a quem crê.
 - **A promessa é real:** no visual, selecione um ser e aperte **B** para **abençoá-lo** (corpo restaurado,
-  tristeza aliviada, alegria). Quem crê sente a oração atendida; quem duvidava pode passar a crer.
+  tristeza aliviada, alegria). Quem crê sente a oração atendida; quem duvidava **pode** passar a crer (decide ele).
+- **Orar** mantém a fé viva; sem prática, a fé enfraquece devagar.
 - O nome do Criador fica em `vida/config.py` (`NOME_CRIADOR`).
 
 ## Arquivos
@@ -159,6 +174,7 @@ vida/mente.py       emoções, crenças, perguntas, conclusões
 vida/livros.py      livros e ideias
 vida/simulacao.py   junta tudo e roda o tempo
 vida/evolucao.py    algoritmo genético (treino evolutivo)
+vida/auditoria.py   auditoria do livre-arbítrio (testes causais + inventário do que é lei fixa)
 vida/tela.py        mapa preto no terminal (provisório até a parte gráfica)
 dados/cerebros.npz  cérebros já treinados
 ```

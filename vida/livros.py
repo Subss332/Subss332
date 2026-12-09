@@ -6,7 +6,7 @@ ninguém é obrigado a pegar um livro, e ninguém sabe o que tem dentro antes de
 
 Os livros iniciais foram deixados pelos "Antigos". Ninguém no mundo sabe quem eles foram.
 """
-from .config import LISTA_RECEITAS
+from .config import LISTA_RECEITAS, N_IDEIAS_AVAL
 
 # Cada ideia muda um pouco o funcionamento da mente de quem a aprende.
 IDEIAS = {
@@ -31,6 +31,8 @@ EFEITO_IDEIA = {
     "fe": "acredita no Criador: orar dá esperança e sentido",
 }
 N_IDEIAS = len(IDEIAS)
+LISTA_IDEIAS = list(IDEIAS)
+assert N_IDEIAS == N_IDEIAS_AVAL, "atualize N_IDEIAS_AVAL em config.py"
 
 
 def _receita(produto):

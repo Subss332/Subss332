@@ -22,7 +22,7 @@ IV = N_SAIDAS - 1
 FORMAS = [
     ("Wi", (H, N_ENTRADAS)), ("Wr", (H, H)), ("bh", (H,)),
     ("Wo", (N_SAIDAS, H)), ("bo", (N_SAIDAS,)),
-    # rede de AVALIAÇÃO: decide se aceita propostas (troca, casamento)
+    # rede de AVALIAÇÃO (o "juízo" dele): aceita ou não propostas, ideias, conclusões e dúvidas
     ("E1", (N_OC_AVAL, N_ENT_AVAL)), ("e1", (N_OC_AVAL,)), ("E2", (N_OC_AVAL,)), ("e2", (1,)),
 ]
 TAMANHO = int(sum(np.prod(f) for _, f in FORMAS))
@@ -142,6 +142,7 @@ class Cerebro:
         return int(rng.choice(len(p), p=p))
 
     def avaliar(self, v):
+        """O quanto ele concorda/aceita (0..1). Sai dos pesos dele, não de uma fórmula."""
         z = np.tanh(self.E1 @ v + self.e1)
         return 1 / (1 + np.exp(-(self.E2 @ z + self.e2[0])))
 
@@ -182,8 +183,10 @@ def migrar(genoma, lay_antigo, rng):
         velho[nome] = genoma.vetor[i:i + n].reshape(formas_v[nome])
         i += n
     p = {k: v.copy() for k, v in Genoma.aleatorio(rng).partes().items()}
-    p["Wi"][:] = 0
-    p["Wi"][:, :ni_v] = velho["Wi"]                       # entradas novas começam desligadas
+    # entradas novas nascem com pesos pequenos e DIFERENTES em cada indivíduo:
+    # cada um começa reagindo de um jeito à novidade, e a evolução escolhe
+    p["Wi"][:, ni_v:] = rng.normal(0, 0.1, (H, N_ENTRADAS - ni_v))
+    p["Wi"][:, :ni_v] = velho["Wi"]
     p["Wr"], p["bh"] = velho["Wr"], velho["bh"]
     p["Wo"] *= 0.3                                         # saídas novas: fracas e aleatórias
     p["bo"][:] = 0
@@ -196,7 +199,7 @@ def migrar(genoma, lay_antigo, rng):
         elif n[0] == "acao":
             p["bo"][k] = media_bias
     ne = min(N_ENT_AVAL, lay_antigo["n_ent_aval"])
-    p["E1"][:] = 0
+    p["E1"][:, ne:] = rng.normal(0, 0.3, (N_OC_AVAL, N_ENT_AVAL - ne))
     p["E1"][:, :ne] = velho["E1"][:, :ne]
     p["e1"], p["E2"], p["e2"] = velho["e1"], velho["E2"], velho["e2"]
     vetor = np.concatenate([p[nome].ravel() for nome, _ in FORMAS])

@@ -235,11 +235,13 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
     perg = list(mt.perguntas.values())
     _txt(tela, fonte_p, f"pergunta: {perg[0] if perg else '-'}"[:140], 6, y0 + 78, (200, 160, 255))
     _txt(tela, fonte_p, f"livros: {len(s.livros)} (lidos {len(s.lidos)})  receitas {len(s.receitas)}  ideias "
-                        f"{','.join(mt.ideias) or '-'}  crenças {len(mt.crencas)}", 6, y0 + 94)
+                        f"{' '.join(f'{k}{100 * v:.0f}%' for k, v in sorted(mt.forca.items(), key=lambda z: -z[1]) if v >= 0.05) or '-'}"
+                        f"  crenças {len(mt.crencas)}", 6, y0 + 94)
     rel = "  ".join(f"{sim.seres[j].nome}: af {r[0]:+.2f} conf {r[1]:.2f} atr {r[2]:.2f}" for j, r in s.rel.items())
     _txt(tela, fonte_p, f"relações: {rel}", 6, y0 + 110)
     tr = " ".join(f"{k[:3]}{v:.1f}" for k, v in s.tracos.items())
-    fe = "CRÊ no Criador" if "fe" in mt.ideias else ("duvida" if mt.duvidou else "não conhece")
+    fe = (f"CRÊ ({100 * mt.f('fe'):.0f}%)" if "fe" in mt.ideias else
+          (f"duvida ({100 * mt.f('fe'):.0f}%)" if mt.duvidou or mt.f("fe") > 0 else "não conhece"))
     _txt(tela, fonte_p, f"personalidade: {tr}   temperatura {s.temperatura:.2f}   fé: {fe}  bênçãos {mt.bencaos}",
          6, y0 + 126)
 

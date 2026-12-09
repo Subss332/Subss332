@@ -98,7 +98,9 @@ def treinar(geracoes=40, populacao=32, ticks=2400, rodadas=2, semente=0,
                     f"mortes {m('morte'):.1f} casas {m('casa'):.1f} casamentos {m('casamento'):.1f} "
                     f"divórcios {m('divorcio'):.1f} descobertas {m('descoberta'):.1f} trocas {m('troca'):.1f} "
                     f"roubos {m('roubo'):.1f} | tristezas {m('tristeza'):.1f} perguntas {m('pergunta'):.1f} "
-                    f"livros lidos {m('livro_lido'):.1f} escritos {m('escreveu'):.1f} | {time.time() - t0:.1f}s")
+                    f"livros lidos {m('livro_lido'):.1f} escritos {m('escreveu'):.1f} | influência: "
+                    f"aceitou {m('infl_aceitou'):.1f} parcial {m('infl_parcial'):.1f} rejeitou {m('infl_rejeitou'):.1f} "
+                    f"conversões {m('converteu'):.1f} | {time.time() - t0:.1f}s")
             salvar(pop, apt, g + 1)
 
             # ---- seleção natural ----

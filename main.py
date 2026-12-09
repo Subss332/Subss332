@@ -62,11 +62,26 @@ def escolher_genomas(rng):
     return [g.copia() for g in pop[:4]]
 
 
-def cmd_viver(args):
-    rng = np.random.default_rng(args.semente)
-    if args.continuar and os.path.exists(MUNDO_SALVO):
+def carregar_mundo():
+    """Mundo salvo, se for desta versão (cérebros de versões antigas não cabem no mundo novo)."""
+    if not os.path.exists(MUNDO_SALVO):
+        return None
+    try:
         with open(MUNDO_SALVO, "rb") as f:
             sim = pickle.load(f)
+        from vida.config import N_ENTRADAS
+        if sim.seres[0].cerebro.Wi.shape[1] != N_ENTRADAS or not hasattr(sim, "influencias"):
+            raise ValueError("versão antiga")
+        return sim
+    except Exception as e:
+        print(f"O mundo salvo não serve para esta versão ({e}); começando um mundo novo.")
+        return None
+
+
+def cmd_viver(args):
+    rng = np.random.default_rng(args.semente)
+    sim = carregar_mundo() if args.continuar else None
+    if sim is not None:
         print(f"Mundo carregado: dia {sim.mundo.dia}")
     else:
         sim = Simulacao(escolher_genomas(rng), semente=args.semente, aprender=True, modo_vida=True)
@@ -114,10 +129,8 @@ def cmd_visual(args):
         print("Precisa do pygame:  pip install pygame")
         return 1
     rng = np.random.default_rng(args.semente)
-    if args.continuar and os.path.exists(MUNDO_SALVO):
-        with open(MUNDO_SALVO, "rb") as f:
-            sim = pickle.load(f)
-    else:
+    sim = carregar_mundo() if args.continuar else None
+    if sim is None:
         sim = Simulacao(escolher_genomas(rng), semente=args.semente, aprender=True, modo_vida=True)
 
     def salvar(s):
@@ -159,9 +172,18 @@ def main():
     w.add_argument("--continuar", action="store_true")
     w.add_argument("--semente", type=int, default=None)
 
+    u = sub.add_parser("auditar", help="mede se as decisões vêm da mente/personalidade (livre-arbítrio)")
+    u.add_argument("--mundos", type=int, default=24)
+    u.add_argument("--ticks", type=int, default=2400)
+
     a = p.parse_args()
     if a.cmd == "visual":
         return cmd_visual(a)
+    if a.cmd == "auditar":
+        from vida.auditoria import auditar
+        os.makedirs(PASTA, exist_ok=True)
+        auditar(mundos=a.mundos, ticks=a.ticks, caminho=os.path.join(PASTA, "auditoria.txt"))
+        return 0
     if a.cmd == "treinar":
         treinar(geracoes=a.geracoes, populacao=a.populacao, ticks=a.ticks, rodadas=a.rodadas,
                 sigma=a.sigma, continuar=a.continuar, semente=a.semente)

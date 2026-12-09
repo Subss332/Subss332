@@ -1,5 +1,5 @@
 """Junta o mundo e os 4 seres e roda o tempo."""
-from collections import Counter
+from collections import Counter, deque
 import numpy as np
 
 from .config import NOMES, ITENS, TRACOS
@@ -15,6 +15,7 @@ class Simulacao:
         self.registrar = registrar
         self.eventos = []                 # (dia, hora, tipo, texto)
         self.stats = Counter()
+        self.influencias = deque(maxlen=20000)   # só para medir (auditoria): quem influenciou quem
         # personalidade de nascimento: sorteada, cada um diferente
         tr = self.rng.random((len(genomas), len(TRACOS))) if tracos is None else np.asarray(tracos)
         self.seres = [Ser(i, nome, sexo, g, tr[i], self, aprender)
@@ -43,6 +44,19 @@ class Simulacao:
     # ---------- registro ----------
     def contar(self, tipo):
         self.stats[tipo] += 1
+
+    def influencia(self, quem, tipo, p, resultado, de=None, **extra):
+        """Registro (só mede, não decide): uma tentativa de influência e no que deu."""
+        mt = quem.mente
+        d = {"tipo": tipo, "p": float(p), "resultado": resultado, "quem": quem.nome,
+             "de": de.nome if de is not None else None,
+             "afinidade": float(quem.rel[de.id][0]) if de is not None else None,
+             "confianca": float(quem.rel[de.id][1]) if de is not None else None,
+             "tristeza": mt.tristeza, "inquietacao": mt.inquietacao, "sentido": mt.sentido}
+        d.update({k: float(v) for k, v in quem.tracos.items()})
+        d.update(extra)
+        self.influencias.append(d)
+        self.contar("infl_" + resultado)
 
     def evento(self, tipo, texto):
         self.stats[tipo] += 1

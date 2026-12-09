@@ -17,6 +17,14 @@ NADA AQUI DECIDE O QUE O SER FAZ. A mente só mede o que acontece por dentro:
   repetir algo que ele mesmo concluiu que faz mal, ler livros de autores desconhecidos,
   ver alguém desmaiar...). As respostas vêm de livros, de outras pessoas ou da própria
   experiência, e cada um pode chegar a uma resposta diferente.
+
+- IDEIAS não são "instaladas". Cada ideia tem uma FORÇA (o quanto ele acredita, 0..1).
+  Quando um livro, uma pessoa ou a vida apresenta uma ideia, quem decide o quanto ela
+  convence é o JUÍZO dele (rede de avaliação do cérebro, moldada pela evolução), que
+  enxerga a personalidade, o humor, as dúvidas, a relação com quem está falando e o
+  quanto ele já acredita. Resultado: às vezes aceita, às vezes não, às vezes em parte,
+  às vezes fica até MAIS contra. Ideias não praticadas perdem força com o tempo.
+  O mesmo vale para aceitar a conclusão de outro e para "pegar" a dúvida de outro.
 """
 from collections import deque
 import numpy as np
@@ -75,7 +83,10 @@ class Mente:
         self.perguntas = {}                   # chave -> texto
         self.respostas = {}                   # chave -> conclusão
         self.crencas = {}                     # (tipo, sobre) -> texto
-        self.ideias = set()
+        self.forca = {}                       # ideia -> o quanto ele acredita (0..1)
+        self.ideias = set()                   # as que ele de fato adotou (força >= 0.5)
+        self.ja_disse = set()                 # reações já ditas em voz alta (não repetir)
+        self.resolvido_em = {}
         self.recentes = deque(maxlen=6)       # (tick, o que aconteceu comigo)
         self.causa = None
         self.diario = []                      # (dia, hora, texto)
@@ -94,6 +105,10 @@ class Mente:
     @property
     def inquietacao(self):
         return min(1.0, 0.15 * len(self.perguntas))
+
+    def f(self, ideia):
+        """Força com que ele acredita numa ideia (0 = não acredita / não conhece)."""
+        return self.forca.get(ideia, 0.0)
 
     @property
     def tick(self):
@@ -114,10 +129,11 @@ class Mente:
             self.agora = self.costume = bem
         self.agora += (bem - self.agora) / 30          # ~ meio dia
         self.costume += (bem - self.costume) / 700      # ~ 3 dias: o quanto ele se acostuma
-        dec = 0.993 if "impermanencia" in self.ideias else 0.997
+        dec = 0.997 - 0.004 * self.f("impermanencia")       # efeito proporcional ao quanto crê
         queda = self.costume - self.agora
         neg = 0.03 * max(0.0, queda - 0.03)
-        pos = 0.03 * max(0.0, -queda - 0.03) * (1.3 if "finitude" in self.ideias else 1.0)
+        pos = 0.03 * max(0.0, -queda - 0.03) * (1 + 0.3 * self.f("finitude"))
+        self._esquecer()
         self.tristeza = clip01(self.tristeza * dec + neg)
         self.alegria = clip01(self.alegria * 0.99 + pos)
         self.sentido *= 0.9995
@@ -230,9 +246,9 @@ class Mente:
         if chave in self.perguntas:
             return
         if chave in self.respostas:
-            if chave not in ("triste", "amor"):
+            if chave not in ("triste", "amor") or self.tick - self.resolvido_em.get(chave, -999) < 480:
                 return
-            del self.respostas[chave]          # a dúvida voltou
+            del self.respostas[chave]          # a dúvida voltou (não na mesma hora em que se resolveu)
         self.perguntas[chave] = texto
         self.pensar_alto(texto, "pergunta")
 
@@ -275,18 +291,28 @@ class Mente:
             elif g == "origem":
                 self.perguntar("origem", "Quem escreveu esses livros? Existiu alguém antes de nós?")
 
-    def resolver(self, chave, texto):
+    def resolver(self, chave, texto, fala=None):
+        """texto = a conclusão que ele guarda; fala = o que ele diz (None: o próprio texto; "": nada)."""
         if chave not in self.perguntas:
-            return
+            return False
         del self.perguntas[chave]
         self.respostas[chave] = texto
+        self.resolvido_em[chave] = self.tick
         self.sentido = clip01(self.sentido + 0.1)
         self.ser.bonus += 0.2
-        self.pensar_alto(texto, "conclusao")
+        if fala is None:
+            fala = texto
+        if fala:
+            self.pensar_alto(fala, "conclusao")
+        else:
+            self.ser.sim.contar("conclusao")
+        return True
 
     def tentar_responder(self):
         s = self.ser
-        chance = 0.06 * (0.5 + s.tracos["curiosidade"]) * (2 if "questionar" in self.ideias else 1)
+        # chegar a uma resposta própria: o JUÍZO dele decide se confia no que pensou
+        # (antes era uma fórmula fixa de curiosidade; agora a evolução decide o que pesa)
+        chance = 0.12 * s.convencimento("propria") * (1 + self.f("questionar"))
         for chave in list(self.perguntas):
             if chave == "triste" and self.tristeza < 0.3:
                 c = f"Acho que era {self.causa}. " if self.causa else ""
@@ -317,30 +343,100 @@ class Mente:
             elif chave == "triste":
                 self.resolver(chave, "Acho que a tristeza também faz parte de estar vivo.")
 
-    def chance_de_crer(self):
-        """Ninguém é obrigado a crer: quem sofre e se pergunta tende a aceitar; o curioso duvida."""
-        s = self.ser
-        p = 0.3 + 0.5 * self.tristeza + 0.3 * self.inquietacao + 0.25 * (1 - s.tracos["curiosidade"])
-        p += 0.1 * self.bencaos
-        return clip01(p)
+    # ---------------- influência (livros, pessoas, a própria vida) ----------------
+    def receber_ideia(self, ideia, fonte, de=None, livro=False, intensidade=1.0, origem=None):
+        """Uma ideia chega até ele. Quanto convence sai do juízo DELE (rede de avaliação).
 
-    def aprender_ideia(self, ideia, fonte):
-        if ideia in self.ideias:
-            return False
-        if ideia == "fe" and self.ser.rng.random() > self.chance_de_crer():
-            if not self.duvidou:
+        nova força = antiga + intensidade * (p*(1-antiga) - 0.3*(1-p)*antiga)
+        p alto: passa a acreditar mais. p baixo: ignora ou até passa a acreditar MENOS.
+        """
+        s = self.ser
+        antes = self.f(ideia)
+        p = s.convencimento("ideia", de=de, ideia=ideia, livro=livro)
+        depois = clip01(antes + intensidade * (p * (1 - antes) - 0.3 * (1 - p) * antes))
+        self.forca[ideia] = depois
+        if antes < 0.5:
+            res = "aceitou" if depois >= 0.5 else ("parcial" if depois - antes >= 0.05 else "rejeitou")
+        else:
+            res = "reforcou" if depois >= antes else "abalou"
+        s.sim.influencia(s, "ideia", p, res, de, ideia=ideia,
+                         fonte=origem or ("livro" if livro else ("pessoa" if de is not None else "vida")))
+        if res == "aceitou":
+            self._adotar(ideia, fonte)
+        elif ideia in self.ideias and depois < 0.5:
+            self._perder(ideia)
+        elif res in ("parcial", "rejeitou") and (ideia, res) not in self.ja_disse:
+            self.ja_disse.add((ideia, res))
+            if ideia == "fe":
                 self.duvidou = True
-                self.pensar_alto(f"{fonte} que existe um Criador... Não sei se acredito nisso.", "duvida")
-            return False
+                txt = (f"{fonte}... Será que existe mesmo um Criador? Pode ser. Ainda não sei." if res == "parcial"
+                       else f"{fonte}... Um Criador? Não acredito nisso.")
+            else:
+                frase = IDEIAS[ideia]
+                txt = (f'{fonte}: "{frase}" Faz algum sentido... mas não estou convencido.' if res == "parcial"
+                       else f'{fonte}: "{frase}" Não concordo.')
+            self.pensar_alto(txt, "duvida" if res == "parcial" else "rejeicao")
+        return res
+
+    def reforcar(self, ideia, quanto):
+        """Praticar uma ideia (orar, por exemplo) a mantém viva."""
+        antes = self.f(ideia)
+        if antes <= 0:
+            return
+        self.forca[ideia] = clip01(antes + quanto * (1 - antes))
+        if antes < 0.5 <= self.forca[ideia]:
+            self._adotar(ideia, "De tanto praticar, percebi")
+
+    def _adotar(self, ideia, fonte):
         self.ideias.add(ideia)
         self.sentido = clip01(self.sentido + 0.1)
-        if ideia == "liberdade":
-            self.ser.temperatura *= 0.85
         self.pensar_alto(f"{fonte}: \"{IDEIAS[ideia]}\"", "ideia")
-        for chave, ideias in RESPONDE.items():
-            if ideia in ideias and chave in self.perguntas:
-                self.resolver(chave, IDEIAS[ideia])
-        return True
+        if ideia == "fe":
+            self.ser.sim.evento("converteu", f"{self.ser.nome} passou a crer no Criador")
+        resolveu = [self.resolver(chave, IDEIAS[ideia], fala="")
+                    for chave, ideias in RESPONDE.items() if ideia in ideias and chave in self.perguntas]
+        if any(resolveu):
+            self.pensar_alto("Isso responde o que eu vinha me perguntando.", "conclusao")
+
+    def _perder(self, ideia):
+        self.ideias.discard(ideia)
+        if ideia == "fe":
+            self.pensar_alto("Já não sei se o Criador existe... faz tempo que não sinto nada.", "perdeu_fe")
+        else:
+            self.pensar_alto(f'Eu acreditava que "{IDEIAS[ideia]}" ...hoje já não tenho certeza.', "duvida")
+
+    def _esquecer(self):
+        """O que não é relido, conversado nem praticado vai perdendo força (bem devagar)."""
+        for ideia in list(self.forca):
+            self.forca[ideia] *= 0.9999
+            if ideia in self.ideias and self.forca[ideia] < 0.5:
+                self._perder(ideia)
+
+    def receber_conclusao(self, chave, texto, de=None, livro=False, fala=None):
+        """Alguém conta a resposta a que chegou. Ele concorda ou não (juízo dele).
+        texto = a conclusão em si (se aceitar, vira DELE); fala = como ele conta o que ouviu."""
+        s = self.ser
+        p = s.convencimento("conclusao", de=de, livro=livro)
+        ok = bool(s.rng.random() < p)
+        s.sim.influencia(s, "conclusao", p, "aceitou" if ok else "rejeitou", de,
+                         chave=chave, fonte="livro" if livro else "pessoa")
+        if ok:
+            self.resolver(chave, texto, fala=fala)
+        elif ("conclusao", chave) not in self.ja_disse:
+            self.ja_disse.add(("conclusao", chave))
+            quem = de.nome if de is not None else "Quem escreveu"
+            self.pensar_alto(f"{quem} acha que tem a resposta... mas pra mim não é bem assim.", "rejeicao")
+        return ok
+
+    def receber_duvida(self, chave, texto, de):
+        """Ouvir a angústia de alguém pode (ou não) virar uma pergunta minha também."""
+        s = self.ser
+        p = s.convencimento("duvida", de=de)
+        ok = bool(s.rng.random() < p)
+        s.sim.influencia(s, "duvida", p, "aceitou" if ok else "rejeitou", de, chave=chave, fonte="pessoa")
+        if ok:
+            self.perguntar(chave, texto)
+        return ok
 
     def resultado_amor(self, pid, aceitou):
         if "amor" in self.perguntas and self.amor_por == pid:

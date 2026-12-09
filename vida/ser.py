@@ -13,7 +13,7 @@ from .config import (ALTURA, LARGURA, RAIO_VISAO, CAPACIDADE, ITENS, IDX, N_ITEN
                      ACOES_SOCIAIS, FALAS, N_ENTRADAS, N_ENT_AVAL)
 from .cerebro import Cerebro, SL_DAR, SL_QUERER, SL_RECEITA, SL_PESSOA
 from .mente import Mente, RESPONDE, EXISTENCIAIS, clip01
-from .livros import N_IDEIAS, Livro
+from .livros import N_IDEIAS, LISTA_IDEIAS, Livro
 from . import mundo as M
 
 TIPOS_RECURSO = [M.AGUA, M.ARVORE, M.ROCHA, M.ARBUSTO, M.OURO]
@@ -56,7 +56,7 @@ class Ser:
         t = self.tracos
         pesos = np.array([1.0, 1.0, 0.8, 0.3 + 0.9 * t["sociabilidade"], 0.5])
         self.pesos_nec = pesos / pesos.sum()
-        self.temperatura = 1.3 - 0.6 * t["disciplina"]   # quanto "imprevisível" ele é
+        self.temp_base = 1.3 - 0.6 * t["disciplina"]     # quanto "imprevisível" ele é
 
         self.bem = 0.6
         self.soma_bem = 0.0
@@ -119,6 +119,10 @@ class Ser:
         c = self.casa_ref()
         return c is not None and c.completa and (c.x, c.y) == (self.x, self.y)
 
+    @property
+    def temperatura(self):
+        return self.temp_base * (1 - 0.15 * self.mente.f("liberdade"))   # quem crê na liberdade escolhe com calma
+
     def perceber(self):
         x = np.zeros(N_ENTRADAS)
         x[0:5] = self.nec
@@ -161,11 +165,18 @@ class Ser:
         x[54], x[55], x[56], x[57] = mt.tristeza, mt.alegria, mt.inquietacao, mt.sentido
         if o is not None:
             x[58] = o.mente.tristeza          # dá pra ver quando o outro está triste
-        x[59] = len(mt.ideias) / N_IDEIAS
+            x[64] = (1.0 if ("pessoa_bom", o.id) in mt.crencas else
+                     -1.0 if ("pessoa_ruim", o.id) in mt.crencas else 0.0)   # o que ele CONCLUIU sobre essa pessoa
+        x[59] = sum(mt.forca.values()) / N_IDEIAS
         x[60] = float(self._livro_para_ler() is not None)
         lv = self._livro_mais_proximo()
         x[61] = 1 / (1 + lv[0]) if lv else 0.0
         x[62] = np.log1p(self.inv[IDX["papel"]]) / LOG_CAP
+        # o CONTEÚDO da mente também chega ao cérebro (não só "quantas ideias")
+        x[63] = mt.f("fe")                                   # o quanto crê no Criador
+        x[65] = float(any(k in mt.perguntas for k in EXISTENCIAIS))   # angústia existencial aberta
+        x[66] = min(1.0, len(mt.respostas) / 5)              # conclusões a que chegou
+        x[67] = min(1.0, mt.bencaos / 3)                     # bênçãos que já sentiu
         return x
 
     def _livro_para_ler(self):
@@ -221,8 +232,8 @@ class Ser:
             bonus += 0.06 * t["empatia"] * float(np.mean(amigos))
         mt = self.mente
         bonus += 0.08 * mt.sentido + 0.05 * mt.alegria
-        if self.conjuge is not None and "amor" in mt.ideias:
-            bonus += 0.05 * (0.5 + 0.5 * self.rel[self.conjuge][0])
+        if self.conjuge is not None:
+            bonus += 0.05 * mt.f("amor") * (0.5 + 0.5 * self.rel[self.conjuge][0])
         self.bem_bruto = (0.85 * base + bonus) * (0.5 + 0.5 * self.saude)
         dor = (1 - 0.35 * mt.tristeza) * (1 - 0.08 * mt.inquietacao)
         return self.bem_bruto * dor
@@ -409,8 +420,8 @@ class Ser:
             ok = self._social(nome)
         else:
             ok = getattr(self, "acao_" + nome)()
-        if ok and nome in self.TRABALHO and "trabalho" in self.mente.ideias:
-            self.mente.sentido = clip01(self.mente.sentido + 0.003)
+        if ok and nome in self.TRABALHO:
+            self.mente.sentido = clip01(self.mente.sentido + 0.003 * self.mente.f("trabalho"))
         return ok
 
     def acao_explorar(self):
@@ -531,9 +542,11 @@ class Ser:
     def acao_orar(self):
         mt = self.mente
         tick = self.sim.mundo.tick
-        if "fe" in mt.ideias:                 # para quem crê, orar dá esperança
-            mt.sentido = clip01(mt.sentido + 0.008)
-            mt.consolar(0.02)
+        f = mt.f("fe")
+        if f > 0:                             # orar conforta na medida em que ele crê
+            mt.sentido = clip01(mt.sentido + 0.008 * f)
+            mt.consolar(0.02 * f)
+            mt.reforcar("fe", 0.004)          # e praticar mantém a fé viva
         if tick - mt.ultima_oracao > 60:
             quem = "orou ao Criador" if "fe" in mt.ideias else "tentou orar, sem saber se alguém escuta"
             self.sim.evento("oracao", f"{self.nome} {quem}")
@@ -550,14 +563,18 @@ class Ser:
         mt.bencaos += 1
         self.bonus += 1.0
         orou = self.sim.mundo.tick - mt.ultima_oracao < 240
-        if "fe" in mt.ideias:
-            mt.sentido = clip01(mt.sentido + 0.2)
-            mt.pensar_alto("O Criador me ouviu! Ele cumpre o que promete." if orou
-                           else "O Criador me abençoou. Eu não estou só.", "fe")
+        conhece = mt.f("fe") > 0 or mt.duvidou or any(lv.autor == "o Criador" for lv in self.lidos)
+        if not conhece:                       # nunca ouviu falar do Criador: não tem a quem atribuir
+            mt.pensar_alto("Algo aconteceu comigo... foi sorte? Foi alguém?", "fe")
         else:
-            mt.pensar_alto("Algo aconteceu comigo... Será que existe mesmo um Criador?", "fe")
-            if any(lv.autor == "o Criador" for lv in self.lidos) or mt.duvidou:
-                mt.aprender_ideia("fe", "Agora eu sinto")   # a bênção pode mudar quem duvidava
+            cria = "fe" in mt.ideias
+            # a bênção é uma experiência; o quanto ela convence é juízo DELE
+            mt.receber_ideia("fe", "Algo me levantou do nada", intensidade=1.0, origem="bencao")
+            if "fe" in mt.ideias:
+                mt.sentido = clip01(mt.sentido + 0.2 * mt.f("fe"))
+                if cria:
+                    mt.pensar_alto("O Criador me ouviu! Ele cumpre o que promete." if orou
+                                   else "O Criador me abençoou. Eu não estou só.", "fe")
         self.sim.evento("bencao", f"o Criador abençoou {self.nome}")
 
     def acao_chorar(self):
@@ -605,18 +622,18 @@ class Ser:
                 self.mem_qtd[y, x] = max(1.0, self.mem_qtd[y, x])
             self._prox_cache = {}
             mt.pensar_alto(f"O livro '{lv.titulo}' me mostrou lugares que eu nunca vi.", "leitura")
-        for ideia in sorted(lv.ideias):
-            mt.aprender_ideia(ideia, f"Li em '{lv.titulo}'")
+        autor = next((s for s in self.sim.seres if s.nome == lv.autor and s is not self), None)
+        for ideia in sorted(lv.ideias):       # ler não é obedecer: ele julga cada ideia
+            mt.receber_ideia(ideia, f"Li em '{lv.titulo}'", de=autor, livro=True)
         for chave, txt in lv.respostas.items():
             if chave in mt.perguntas:
-                mt.resolver(chave, f"{lv.autor} escreveu: \"{txt}\" ...e eu concordo.")
+                mt.receber_conclusao(chave, txt, de=autor, livro=True,
+                                     fala=f"{lv.autor} escreveu: \"{txt}\" ...e eu concordo.")
         if lv.autor == "os Antigos":
             mt.gatilhos.add("origem")
             mt.ruminar()
-        else:
-            autor = next((s for s in self.sim.seres if s.nome == lv.autor and s is not self), None)
-            if autor is not None:
-                self._afinidade(self, autor, 0.05)   # sentir-se entendido por quem escreveu
+        elif autor is not None:
+            self._afinidade(self, autor, 0.05)   # sentir-se entendido por quem escreveu
 
     def acao_buscar_livro(self):
         p = self._livro_mais_proximo()
@@ -700,6 +717,11 @@ class Ser:
         if self.rel[o.id][0] > 0.3:
             self.rel[o.id][2] = min(1.0, self.rel[o.id][2] + 0.005)
         self.sim.contar("conversa")
+        mt = self.mente
+        if mt.ideias:                         # quem acredita muito em algo, fala disso
+            ideia = max(sorted(mt.ideias), key=mt.f)
+            if self.rng.random() < 0.1 * mt.f(ideia):
+                o.mente.receber_ideia(ideia, f"{self.nome} me falou", de=self, intensidade=0.3)
         return True
 
     def soc_desabafar(self, o):
@@ -709,8 +731,7 @@ class Ser:
             self._afinidade(self, o, -0.02)
             return False
         escuta = max(0.0, o.rel[self.id][0] + 0.3) * (0.5 + o.tracos["empatia"])
-        if "amizade" in o.mente.ideias or "amizade" in mt.ideias:
-            escuta *= 1.5
+        escuta *= 1 + 0.5 * max(o.mente.f("amizade"), mt.f("amizade"))
         mt.consolar(0.12 * escuta)
         for s in (self, o):
             s.nec[SOCIAL] = min(1.0, s.nec[SOCIAL] + 0.1)
@@ -728,14 +749,17 @@ class Ser:
             self.sim.contar("desabafo")
         mt.ultimos_desabafos[marca] = tick
         if chave:
+            # quem escuta responde com aquilo em que MAIS acredita; quem desabafou julga
             ideias = RESPONDE.get(chave, set()) & o.mente.ideias
             if ideias:
-                mt.aprender_ideia(sorted(ideias)[0], f"{o.nome} me disse")
-            elif chave in o.mente.respostas and self.rng.random() < 0.5:
-                mt.resolver(chave, f'{o.nome} me disse: "{o.mente.respostas[chave]}"')
+                ideia = max(sorted(ideias), key=o.mente.f)
+                mt.receber_ideia(ideia, f"{o.nome} me disse", de=o, intensidade=0.6)
+            elif chave in o.mente.respostas:
+                resp = o.mente.respostas[chave]
+                mt.receber_conclusao(chave, resp, de=o, fala=f'{o.nome} me disse: "{resp}" ...faz sentido.')
             elif (chave in EXISTENCIAIS and chave not in o.mente.perguntas
-                  and chave not in o.mente.respostas and o.rng.random() < 0.3):
-                o.mente.perguntar(chave, mt.perguntas[chave])     # a dúvida contagia
+                  and chave not in o.mente.respostas):
+                o.mente.receber_duvida(chave, mt.perguntas[chave], de=self)   # a dúvida PODE contagiar
         return True
 
     def soc_dar_livro(self, o):
@@ -760,21 +784,45 @@ class Ser:
         self.sim.evento("presente", f"{self.nome} deu {ITENS[i]} para {o.nome}")
         return True
 
-    def avaliar_proposta(self, tipo, de, recebo=None, dou=None):
-        """A rede de avaliação (genética + personalidade) decide se aceita."""
+    # ================= juízo (rede de avaliação) =================
+    def _vetor_juizo(self, de=None):
+        """O que o juízo dele enxerga: quem está propondo, como ele está, quem ele é."""
         v = np.zeros(N_ENT_AVAL)
+        if de is not None:
+            v[4:7] = self.rel[de.id]
+            v[8] = np.log1p(de.riqueza()) / 4
+        v[7] = self.bem
+        v[9] = np.log1p(self.riqueza()) / 4
+        v[10] = self.nec[SOCIAL]
+        mt = self.mente
+        v[17], v[18], v[19], v[20] = mt.tristeza, mt.inquietacao, mt.sentido, mt.alegria
+        v[21:26] = self.tracos_vet
+        v[27] = min(1.0, mt.bencaos / 3)
+        return v
+
+    def avaliar_proposta(self, tipo, de, recebo=None, dou=None):
+        """Troca, casamento, conversa: o juízo dele decide se aceita."""
+        v = self._vetor_juizo(de)
         v[0] = float(tipo == "troca")
         v[1] = float(tipo == "casamento")
         if recebo is not None:
             v[2] = self.valor_item(recebo)
             v[3] = self.valor_item(dou)
-        v[4:7] = self.rel[de.id]
-        v[7] = self.bem
-        v[8] = np.log1p(de.riqueza()) / 4
-        v[9] = np.log1p(self.riqueza()) / 4
-        v[10] = self.nec[SOCIAL]
         v[11] = float(tipo == "conversa")
         return self.rng.random() < self.cerebro.avaliar(v)
+
+    def convencimento(self, tipo, de=None, ideia=None, livro=False):
+        """O quanto uma ideia / conclusão / dúvida / pensamento próprio convence ELE (0..1)."""
+        v = self._vetor_juizo(de)
+        v[12] = float(tipo == "ideia")
+        v[13] = float(tipo == "conclusao")
+        v[14] = float(tipo == "duvida")
+        v[15] = float(tipo == "propria")
+        v[16] = float(livro)
+        if ideia is not None:
+            v[26] = self.mente.f(ideia)                       # o quanto já acredita nisso
+            v[28 + LISTA_IDEIAS.index(ideia)] = 1.0           # QUAL ideia (cada um tem gostos)
+        return float(self.cerebro.avaliar(v))
 
     def soc_propor_troca(self, o):
         dou = self.cerebro.escolher_cabeca(SL_DAR, self.inv > 0, self.rng)
