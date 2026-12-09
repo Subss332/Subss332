@@ -26,12 +26,13 @@ def cheb(ax, ay, bx, by):
 
 
 class Ser:
-    def __init__(self, ident, nome, sexo, genoma, sim, aprender=True):
+    def __init__(self, ident, nome, sexo, genoma, tracos, sim, aprender=True):
         self.id, self.nome, self.sexo = ident, nome, sexo
         self.sim = sim
         self.genoma = genoma
         self.cerebro = Cerebro(genoma, aprender)
-        self.tracos = dict(zip(TRACOS, genoma.tracos))
+        self.tracos_vet = np.asarray(tracos, np.float64)
+        self.tracos = dict(zip(TRACOS, self.tracos_vet))
         self.rng = np.random.default_rng(int(sim.rng.integers(1 << 31)))
         self.x, self.y = sim.mundo.posicao_inicial(self.rng)
 
@@ -141,6 +142,7 @@ class Ser:
         x[46] = float(self.sucesso)
         x[47] = np.tanh(self.cerebro.recompensa)
         x[48] = 1.0 if self.sexo == "M" else 0.0
+        x[49:54] = self.tracos_vet           # ele "sabe" quem é
         return x
 
     # ================= valores (o que cada coisa significa pra ELE agora) =================

@@ -45,7 +45,7 @@ def carregar(caminho=ARQ):
     return pop, d["aptidoes"], int(d["geracao"])
 
 
-def treinar(geracoes=40, populacao=32, ticks=1200, rodadas=2, semente=0,
+def treinar(geracoes=40, populacao=32, ticks=2400, rodadas=2, semente=0,
             continuar=False, processos=None, sigma=0.03, elite=4, mostrar=print):
     assert populacao % 4 == 0, "a população precisa ser múltiplo de 4"
     rng = np.random.default_rng(semente)

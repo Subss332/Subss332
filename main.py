@@ -83,7 +83,7 @@ def main():
     t = sub.add_parser("treinar", help="evolui os cérebros (sem tela)")
     t.add_argument("--geracoes", type=int, default=150)
     t.add_argument("--populacao", type=int, default=48)
-    t.add_argument("--ticks", type=int, default=1200, help="duração de cada vida no treino")
+    t.add_argument("--ticks", type=int, default=2400, help="duração de cada vida no treino")
     t.add_argument("--rodadas", type=int, default=2)
     t.add_argument("--sigma", type=float, default=0.04, help="força da mutação")
     t.add_argument("--continuar", action="store_true", help="continua de dados/cerebros.npz")

@@ -2,23 +2,23 @@
 from collections import Counter
 import numpy as np
 
-from .config import NOMES, ITENS
+from .config import NOMES, ITENS, TRACOS
 from .mundo import Mundo
 from .ser import Ser
 
 
 class Simulacao:
-    def __init__(self, genomas, semente=None, aprender=True, modo_vida=True, registrar=True):
+    def __init__(self, genomas, semente=None, aprender=True, modo_vida=True, registrar=True, tracos=None):
         self.rng = np.random.default_rng(semente)
         self.mundo = Mundo(self.rng)
         self.modo_vida = modo_vida        # True: desmaia e acorda. False (treino): morre.
         self.registrar = registrar
         self.eventos = []                 # (dia, hora, tipo, texto)
         self.stats = Counter()
-        self.seres = [Ser(i, nome, sexo, g, self, aprender)
+        # personalidade de nascimento: sorteada, cada um diferente
+        tr = self.rng.random((len(genomas), len(TRACOS))) if tracos is None else np.asarray(tracos)
+        self.seres = [Ser(i, nome, sexo, g, tr[i], self, aprender)
                       for i, (g, (nome, sexo)) in enumerate(zip(genomas, NOMES))]
-        n = len(self.seres)
-        tr = np.array([s.genoma.tracos for s in self.seres])
         self.compat = 1 - np.abs(tr[:, None, :] - tr[None, :, :]).mean(axis=2)
         for a in self.seres:
             for b in self.seres:
@@ -95,6 +95,7 @@ class Simulacao:
             conj = self.seres[s.conjuge].nome if s.conjuge is not None else "-"
             casa = "sim" if (s.casa is not None and s.casa.completa) else (
                 "em obra" if s.casa is not None else "não")
-            linhas.append(f"  {s.nome} ({s.sexo}) bem-estar {s.bem:.2f} | cônjuge: {conj} | casa: {casa} | "
+            pers = " ".join(f"{k[:3]} {v:.1f}" for k, v in s.tracos.items())
+            linhas.append(f"  {s.nome} ({s.sexo}) [{pers}] bem-estar {s.bem:.2f} | cônjuge: {conj} | casa: {casa} | "
                           f"receitas: {len(s.receitas)} | {inv or 'nada'}")
         return "\n".join(linhas)

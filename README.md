@@ -13,8 +13,8 @@ e o que cada coisa causa). **Quando, com quem e por que** fazer cada coisa é de
 Requisitos: Python 3.10+ e numpy (`pip install numpy`).
 
 ```bash
-# 1) Treinar os cérebros por evolução (sem tela; usa todos os núcleos da CPU)
-python main.py treinar --geracoes 200 --populacao 48
+# 1) Treinar os cérebros por evolução (sem tela; usa todos os núcleos da CPU; ~20 min)
+python main.py treinar --geracoes 150 --populacao 48
 python main.py treinar --geracoes 100 --continuar     # continua evoluindo de onde parou
 
 # 2) Soltar os 4 no mundo
@@ -47,7 +47,9 @@ percepção (49 sinais) ──► rede neural recorrente (24 neurônios com mem�
 - **Aprendizado durante a vida (`viver`):** cada ser continua aprendendo sozinho (ator-crítico):
   o que melhorou o bem-estar dele fica mais provável e o que piorou fica menos provável. Com
   `--continuar`, o cérebro aprendido é mantido.
-- **Personalidade (genética):** curiosidade, sociabilidade, ganância, empatia e disciplina.
+- **Personalidade (de nascimento):** curiosidade, sociabilidade, ganância, empatia e disciplina,
+  sorteadas para cada ser (cada mundo novo = 4 temperamentos diferentes). O cérebro recebe a própria
+  personalidade como percepção, então a evolução cria cérebros que sabem viver com qualquer temperamento.
   Isso muda o que cada um **valoriza** (o empático fica feliz quando quem ele gosta está bem;
   o ganancioso valoriza riqueza; o curioso se empolga com descobertas e lugares novos).
 - **Percepção limitada:** cada um só enxerga num raio de 5 casas e lembra do que já viu.

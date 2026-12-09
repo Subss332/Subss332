@@ -40,7 +40,7 @@ MATERIAL_CASA = [("tabua", 3), ("pedra", 2), ("madeira", 1)]
 NECESSIDADES = ["fome", "sede", "energia", "social", "conforto"]
 DECAIMENTO = np.array([0.0035, 0.005, 0.0025, 0.002, 0.0015])
 
-# ---------------- Personalidade (genética) ----------------
+# ---------------- Personalidade (temperamento de nascimento, sorteado) ----------------
 TRACOS = ["curiosidade", "sociabilidade", "ganancia", "empatia", "disciplina"]
 
 # ---------------- Ações possíveis (o QUE fazer e QUANDO é decisão do cérebro) ----------------
@@ -81,7 +81,7 @@ FALAS = {
 NOMES = [("Caio", "M"), ("Davi", "M"), ("Lia", "F"), ("Maya", "F")]
 
 # ---------------- Cérebro ----------------
-N_ENTRADAS = 49
+N_ENTRADAS = 54                 # 49 sinais do corpo/mundo + 5 traços de personalidade
 N_OCULTOS = 24
 N_SAIDAS = N_ACOES + N_ITENS * 2 + N_RECEITAS + 3 + 1   # ações | dar | querer | receita | pessoa | valor
 N_ENT_AVAL = 12
