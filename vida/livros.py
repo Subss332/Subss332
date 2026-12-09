@@ -51,15 +51,15 @@ class Livro:
 def livros_dos_antigos(locais_ouro):
     A = "os Antigos"
     return [
-        Livro("Sobre a madeira e a pedra", A, 25, receitas=[_receita("tabua"), _receita("machado"), _receita("picareta")]),
-        Livro("O pão do viajante", A, 20, receitas=[_receita("refeicao"), _receita("cesta")]),
-        Livro("Fios", A, 20, receitas=[_receita("roupa"), _receita("papel")]),
-        Livro("Onde a terra brilha", A, 15, receitas=[_receita("joia")], locais=locais_ouro),
-        Livro("Tudo passa", A, 30, ideias=["impermanencia"]),
-        Livro("As mãos que constroem", A, 30, ideias=["trabalho"]),
-        Livro("Cartas a um amigo", A, 30, ideias=["amizade"]),
-        Livro("Sobre o fim das coisas", A, 35, ideias=["finitude"]),
-        Livro("Dois caminhos, uma casa", A, 30, ideias=["amor"]),
-        Livro("Pergunte sempre", A, 25, ideias=["questionar"]),
-        Livro("Sobre a escolha", A, 35, ideias=["liberdade"]),
+        Livro("Sobre a madeira e a pedra", A, 12, receitas=[_receita("tabua"), _receita("machado"), _receita("picareta")]),
+        Livro("O pão do viajante", A, 10, receitas=[_receita("refeicao"), _receita("cesta")]),
+        Livro("Fios", A, 10, receitas=[_receita("roupa"), _receita("papel")]),
+        Livro("Onde a terra brilha", A, 8, receitas=[_receita("joia")], locais=locais_ouro),
+        Livro("Tudo passa", A, 15, ideias=["impermanencia"]),
+        Livro("As mãos que constroem", A, 15, ideias=["trabalho"]),
+        Livro("Cartas a um amigo", A, 15, ideias=["amizade"]),
+        Livro("Sobre o fim das coisas", A, 17, ideias=["finitude"]),
+        Livro("Dois caminhos, uma casa", A, 15, ideias=["amor"]),
+        Livro("Pergunte sempre", A, 12, ideias=["questionar"]),
+        Livro("Sobre a escolha", A, 17, ideias=["liberdade"]),
     ]

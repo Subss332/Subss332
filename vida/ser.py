@@ -223,8 +223,9 @@ class Ser:
         bonus += 0.08 * mt.sentido + 0.05 * mt.alegria
         if self.conjuge is not None and "amor" in mt.ideias:
             bonus += 0.05 * (0.5 + 0.5 * self.rel[self.conjuge][0])
+        self.bem_bruto = (0.85 * base + bonus) * (0.5 + 0.5 * self.saude)
         dor = (1 - 0.35 * mt.tristeza) * (1 - 0.08 * mt.inquietacao)
-        return (0.85 * base + bonus) * dor * (0.5 + 0.5 * self.saude)
+        return self.bem_bruto * dor
 
     # ================= decisão =================
     def escolher_alvo(self, pesos):
@@ -278,7 +279,6 @@ class Ser:
 
     def agir(self):
         o = self.cerebro.pensar(self.perceber())
-        self.mente.sentir(self.cerebro.ultimo_delta)     # o quanto a vida surpreendeu (pra pior ou melhor)
         self.alvo_social = self.escolher_alvo(o[SL_PESSOA])
         if self.nec[ENERGIA] < 0.02:            # desmaio de cansaço: o corpo obriga a dormir
             a = A["dormir"]
@@ -294,6 +294,7 @@ class Ser:
         self.passivo()
         self.ver()
         self.bem = self.calcular_bem()
+        self.mente.sentir(self.bem_bruto)
         r = 5 * (self.bem - bem_ant) + 0.1 * (self.bem - 0.6) + self.bonus
         self.cerebro.recompensa = r
         self.bonus = 0.0                        # (zera depois: o que os outros me fazem também conta)
@@ -550,6 +551,7 @@ class Ser:
         pag = self.leitura.get(lv, 0) + 1
         self.leitura[lv] = pag
         self.nec[ENERGIA] -= 0.001
+        self.bonus += 0.01 * self.tracos["curiosidade"]      # o prazer de ler (para quem é curioso)
         if pag == 1:
             self.sim.evento("leitura", f"{self.nome} começou a ler {lv}")
         if pag >= lv.paginas:
@@ -598,6 +600,7 @@ class Ser:
         if not achados:
             return False
         self.livros.extend(achados)
+        self.bonus += 0.15 * self.tracos["curiosidade"] * len(achados)
         for lv in achados:
             self.sim.evento("livro", f"{self.nome} encontrou o livro {lv}")
         return True
@@ -611,7 +614,7 @@ class Ser:
             self.escrevendo = 0
         self.escrevendo += 1
         self.nec[ENERGIA] -= 0.002
-        if self.escrevendo < 12:
+        if self.escrevendo < 10:
             return True
         self.escrevendo = None
         if "sentido" in mt.respostas:
@@ -624,7 +627,7 @@ class Ser:
             titulo = f"Manual de {self.nome}"
         ouro = np.argwhere((self.mem_tipo == M.OURO) & (self.mem_qtd > 0))[:6]
         respostas = {k: v for k, v in mt.respostas.items() if k in EXISTENCIAIS}
-        lv = Livro(titulo, self.nome, 20, receitas=self.receitas, ideias=mt.ideias,
+        lv = Livro(titulo, self.nome, 12, receitas=self.receitas, ideias=mt.ideias,
                    locais=[(M.OURO, int(x), int(y)) for y, x in ouro], respostas=respostas)
         self.livros.append(lv)
         self.lidos.add(lv)

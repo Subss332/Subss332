@@ -2,11 +2,13 @@
 
 NADA AQUI DECIDE O QUE O SER FAZ. A mente só mede o que acontece por dentro:
 
-- TRISTEZA nasce da DECEPÇÃO. O cérebro de cada ser prevê o próprio futuro (o "crítico").
-  Quando a vida sai pior do que ele esperava, essa diferença (erro de previsão)
-  se acumula como tristeza; quando sai melhor, como alegria. Por isso cada um fica
-  triste com coisas diferentes: depende do que AQUELE ser aprendeu a esperar da vida.
-  O que fazer com a tristeza (chorar, desabafar, ler, se isolar, refletir...) é escolha dele.
+- TRISTEZA nasce de a vida ficar PIOR DO QUE AQUILO A QUE ELE SE ACOSTUMOU (adaptação
+  hedônica, como nas pessoas). Cada ser compara como está se sentindo agora com como
+  costuma se sentir; a queda vira tristeza, a melhora vira alegria, e com o tempo ele se
+  acostuma de novo. "Pior" é medido pelos valores DELE (o sociável sofre mais com solidão,
+  o ganancioso com perdas, o empático com a dor de quem ama), então cada um fica triste
+  com coisas diferentes. O que fazer com a tristeza (chorar, desabafar, ler, se isolar,
+  refletir...) é escolha dele.
 
 - CRENÇAS saem da memória de vida: ao refletir, o ser revisa o que fez e o que sentiu
   e tira conclusões próprias ("conversar me faz bem", "Caio me faz mal").
@@ -66,7 +68,8 @@ class Mente:
         self.ser = ser
         self.tristeza = 0.0
         self.alegria = 0.0
-        self.humor = 0.0                      # média recente das surpresas (boas - ruins)
+        self.agora = None                     # como ele está se sentindo (média curta)
+        self.costume = None                   # como ele costuma se sentir (média longa)
         self.sentido = 0.1
         self.episodios = deque(maxlen=400)    # (h, ação, probs, recompensa, alvo)
         self.perguntas = {}                   # chave -> texto
@@ -101,22 +104,20 @@ class Mente:
         self.recentes.append((self.tick, texto))
 
     # ---------------- emoção ----------------
-    def sentir(self, delta):
+    def sentir(self, bem):
+        """bem = bem-estar SEM as próprias emoções (senão a tristeza alimentaria a si mesma)."""
+        if self.agora is None:
+            self.agora = self.costume = bem
+        self.agora += (bem - self.agora) / 30          # ~ meio dia
+        self.costume += (bem - self.costume) / 700      # ~ 3 dias: o quanto ele se acostuma
         dec = 0.993 if "impermanencia" in self.ideias else 0.997
-        choque_ruim = choque_bom = 0.0
-        if self.ser.ticks_vivo < 30:              # ainda "acordando" para o mundo
-            delta = None
-        if delta is not None:
-            self.humor = 0.975 * self.humor + 0.025 * float(np.clip(delta, -1, 1))
-            choque_ruim = max(0.0, -delta - 1.0)       # decepção enorme (ex.: ser deixado)
-            choque_bom = max(0.0, delta - 1.0)
-        # decepção persistente vira tristeza; surpresa boa persistente vira alegria
-        neg = 0.04 * max(0.0, -self.humor - 0.03) + 0.1 * choque_ruim
-        pos = (0.04 * max(0.0, self.humor - 0.03) + 0.1 * choque_bom) * (1.3 if "finitude" in self.ideias else 1.0)
+        queda = self.costume - self.agora
+        neg = 0.03 * max(0.0, queda - 0.03)
+        pos = 0.03 * max(0.0, -queda - 0.03) * (1.3 if "finitude" in self.ideias else 1.0)
         self.tristeza = clip01(self.tristeza * dec + neg)
         self.alegria = clip01(self.alegria * 0.99 + pos)
         self.sentido *= 0.9995
-        if choque_ruim > 0 or (neg > 0.002 and self.causa is None):
+        if neg > 0 and self.causa is None:
             self.causa = self._atribuir()
         if self.tristeza < 0.1:
             self.causa = None
@@ -132,7 +133,7 @@ class Mente:
     def _atribuir(self):
         """Tenta entender o que doeu (só descreve, não muda nada)."""
         for t, txt in reversed(self.recentes):
-            if self.tick - t <= 6:
+            if self.tick - t <= 120:
                 return txt
         s = self.ser
         baixa = int(np.argmin(s.nec))

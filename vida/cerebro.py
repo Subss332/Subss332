@@ -92,7 +92,7 @@ class Cerebro:
         self.lr, self.lr_v, self.gama = 0.01, 0.02, 0.95
         self.memoria = None                    # (h, ação, probabilidades, V)
         self.recompensa = 0.0
-        self.ultimo_delta = None               # erro de previsão: base da tristeza/alegria
+        self.ultimo_delta = None               # erro de previsão (surpresa) do último passo
 
     def pensar(self, x):
         self.h = np.tanh(self.Wi @ x + self.Wr @ self.h + self.bh)
@@ -105,7 +105,7 @@ class Cerebro:
     def _aprender(self, v_agora):
         h, a, p, v_antes = self.memoria
         bruto = float(self.recompensa + self.gama * v_agora - v_antes)
-        self.ultimo_delta = bruto              # sem limite: choques grandes são sentidos inteiros
+        self.ultimo_delta = bruto
         delta = float(np.clip(bruto, -1, 1))
         g = -p
         g[a] += 1

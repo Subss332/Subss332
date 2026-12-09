@@ -78,10 +78,13 @@ comida ou água acaba com a saúde (no `viver` eles desmaiam e perdem metade das
 
 Nada disso é roteirizado. Não existe regra do tipo "se divorciou, fica triste" nem "à noite, pensa na morte".
 
-**Tristeza e alegria nascem da decepção e da surpresa.** O cérebro de cada ser está sempre
-prevendo como vai ser o próprio futuro. Quando a vida sai **pior do que ele esperava**, essa
-diferença vira tristeza; quando sai melhor, vira alegria. Por isso cada um fica triste com coisas
-diferentes: um divórcio arrasa quem esperava muito do casamento e quase não afeta quem não esperava.
+**Tristeza e alegria nascem da comparação com o costume** (adaptação hedônica, como nas pessoas).
+Cada ser compara como está se sentindo agora com como costuma se sentir. Quando a vida fica
+**pior do que aquilo a que ele se acostumou**, vem a tristeza; quando fica melhor, a alegria; com o
+tempo ele se acostuma e ela passa. "Pior" é medido pelos valores de cada um: o sociável sofre mais
+com a solidão, o ganancioso com perder coisas, o empático com a dor de quem ama. Por isso cada um
+fica triste com coisas diferentes, e cada um tenta entender a causa a partir do que viveu
+("a separação de Maya", "ver Lia desmaiar", "Davi recusar meu pedido").
 A tristeza pesa no corpo (cansa) e na felicidade, mas o que fazer com ela é escolha de cada um:
 chorar, desabafar com alguém, ler, refletir, se isolar ou nada. Os outros **veem** quando alguém está triste.
 
