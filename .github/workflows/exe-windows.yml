@@ -5,6 +5,9 @@ on:
     branches: ["**"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   windows:
     runs-on: windows-latest
@@ -30,3 +33,13 @@ jobs:
         with:
           name: VIDA-windows
           path: pacote/
+      - name: Publicar na página de download (Releases)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path pacote/* -DestinationPath VIDA-windows.zip -Force
+          gh release delete ultima-versao --yes --cleanup-tag 2>$null
+          gh release create ultima-versao VIDA-windows.zip --target ${{ github.sha }} --prerelease `
+            --title "VIDA - ultima versao (Windows)" `
+            --notes "Baixe VIDA-windows.zip, extraia e de duplo clique em VIDA.exe. Gerado automaticamente a cada atualizacao."
