@@ -1,0 +1,88 @@
+"""Constantes do mundo. Aqui ficam só as LEIS DA FÍSICA do mundo,
+nunca o comportamento dos seres (esse sai do cérebro de cada um)."""
+import numpy as np
+
+# ---------------- Mapa / tempo ----------------
+LARGURA = 48
+ALTURA = 30
+DURACAO_DIA = 240          # ticks por dia
+INICIO_NOITE = 170         # a partir deste tick do dia é noite
+RAIO_VISAO = 5
+CAPACIDADE = 30            # itens que cada ser consegue carregar
+
+# ---------------- Itens ----------------
+ITENS = ["comida", "madeira", "pedra", "ouro", "fibra",
+         "tabua", "machado", "picareta", "cesta", "roupa", "joia", "refeicao"]
+IDX = {n: i for i, n in enumerate(ITENS)}
+N_ITENS = len(ITENS)
+
+# Receitas ESCONDIDAS: os seres não sabem que existem.
+# Só descobrem experimentando combinações (ou aprendendo com outro ser).
+RECEITAS = {
+    ("madeira", "madeira"): "tabua",
+    ("madeira", "pedra"): "machado",
+    ("pedra", "pedra"): "picareta",
+    ("fibra", "madeira"): "cesta",
+    ("fibra", "fibra"): "roupa",
+    ("ouro", "ouro"): "joia",
+    ("comida", "madeira"): "refeicao",
+}
+LISTA_RECEITAS = list(RECEITAS.items())      # [((a, b), produto), ...]
+N_RECEITAS = len(LISTA_RECEITAS)
+
+VALOR_ITEM = {"comida": 1, "madeira": 1, "pedra": 1, "ouro": 3, "fibra": 1, "tabua": 2,
+              "machado": 4, "picareta": 4, "cesta": 3, "roupa": 3, "joia": 8, "refeicao": 2}
+VALOR_CASA = 20
+CASA_CUSTO = 12                                   # pontos de obra para terminar
+MATERIAL_CASA = [("tabua", 3), ("pedra", 2), ("madeira", 1)]
+
+# ---------------- Necessidades (1 = satisfeito, 0 = crítico) ----------------
+NECESSIDADES = ["fome", "sede", "energia", "social", "conforto"]
+DECAIMENTO = np.array([0.0035, 0.005, 0.0025, 0.002, 0.0015])
+
+# ---------------- Personalidade (genética) ----------------
+TRACOS = ["curiosidade", "sociabilidade", "ganancia", "empatia", "disciplina"]
+
+# ---------------- Ações possíveis (o QUE fazer e QUANDO é decisão do cérebro) ----------------
+ACOES = [
+    "explorar", "obter_agua", "obter_madeira", "obter_pedra", "obter_comida", "obter_ouro",
+    "ir_casa", "comer", "dormir", "construir", "experimentar", "fabricar",
+    "conversar", "presentear", "propor_troca", "propor_casamento", "divorciar",
+    "ensinar", "roubar", "descansar",
+]
+A = {n: i for i, n in enumerate(ACOES)}
+N_ACOES = len(ACOES)
+ACOES_SOCIAIS = {"conversar", "presentear", "propor_troca", "propor_casamento", "ensinar", "roubar"}
+
+FALAS = {
+    "explorar": "vou explorar lugares que não conheço",
+    "obter_agua": "vou buscar água",
+    "obter_madeira": "vou pegar madeira",
+    "obter_pedra": "vou pegar pedra",
+    "obter_comida": "vou colher comida",
+    "obter_ouro": "vou procurar ouro",
+    "ir_casa": "vou para casa",
+    "comer": "vou comer",
+    "dormir": "vou dormir",
+    "construir": "vou trabalhar na minha casa",
+    "experimentar": "vou tentar combinar coisas pra ver o que dá",
+    "fabricar": "vou fabricar algo que eu sei fazer",
+    "conversar": "quero conversar",
+    "presentear": "quero dar um presente",
+    "propor_troca": "quero propor uma troca",
+    "propor_casamento": "quero pedir em casamento",
+    "divorciar": "quero o divórcio",
+    "ensinar": "quero ensinar o que sei",
+    "roubar": "vou pegar algo escondido",
+    "descansar": "vou ficar parado um pouco",
+}
+
+# ---------------- Os 4 seres ----------------
+NOMES = [("Caio", "M"), ("Davi", "M"), ("Lia", "F"), ("Maya", "F")]
+
+# ---------------- Cérebro ----------------
+N_ENTRADAS = 49
+N_OCULTOS = 24
+N_SAIDAS = N_ACOES + N_ITENS * 2 + N_RECEITAS + 3 + 1   # ações | dar | querer | receita | pessoa | valor
+N_ENT_AVAL = 12
+N_OC_AVAL = 8

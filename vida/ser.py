@@ -1,0 +1,612 @@
+"""Um ser vivo independente.
+
+Ele só tem: um corpo (posição, necessidades, inventário), percepção limitada
+(visão de raio 5 + memória do que já viu), relações com os outros e um cérebro.
+A cada tick o cérebro recebe a percepção e decide sozinho o que fazer.
+"""
+from collections import Counter
+import numpy as np
+
+from .config import (ALTURA, LARGURA, RAIO_VISAO, CAPACIDADE, ITENS, IDX, N_ITENS,
+                     RECEITAS, LISTA_RECEITAS, N_RECEITAS, VALOR_ITEM, VALOR_CASA, CASA_CUSTO,
+                     MATERIAL_CASA, NECESSIDADES, DECAIMENTO, TRACOS, ACOES, A, N_ACOES,
+                     ACOES_SOCIAIS, FALAS, N_ENTRADAS, N_ENT_AVAL)
+from .cerebro import Cerebro, SL_DAR, SL_QUERER, SL_RECEITA, SL_PESSOA
+from . import mundo as M
+
+TIPOS_RECURSO = [M.AGUA, M.ARVORE, M.ROCHA, M.ARBUSTO, M.OURO]
+ACAO_RECURSO = {A["obter_agua"]: M.AGUA, A["obter_madeira"]: M.ARVORE, A["obter_pedra"]: M.ROCHA,
+                A["obter_comida"]: M.ARBUSTO, A["obter_ouro"]: M.OURO}
+LOG_CAP = np.log1p(CAPACIDADE)
+FOME, SEDE, ENERGIA, SOCIAL, CONFORTO = range(5)
+
+
+def cheb(ax, ay, bx, by):
+    return max(abs(ax - bx), abs(ay - by))
+
+
+class Ser:
+    def __init__(self, ident, nome, sexo, genoma, sim, aprender=True):
+        self.id, self.nome, self.sexo = ident, nome, sexo
+        self.sim = sim
+        self.genoma = genoma
+        self.cerebro = Cerebro(genoma, aprender)
+        self.tracos = dict(zip(TRACOS, genoma.tracos))
+        self.rng = np.random.default_rng(int(sim.rng.integers(1 << 31)))
+        self.x, self.y = sim.mundo.posicao_inicial(self.rng)
+
+        self.nec = np.full(5, 0.8)
+        self.saude = 1.0
+        self.inv = np.zeros(N_ITENS, np.int32)
+        self.receitas = set()                 # índices de LISTA_RECEITAS que conhece
+        self.rel = {}                         # id -> np.array([afinidade, confiança, atração])
+        self.conjuge = None
+        self.casa = None
+        self.vivo = True
+
+        self.mem_tipo = np.full((ALTURA, LARGURA), -1, np.int8)
+        self.mem_qtd = np.zeros((ALTURA, LARGURA), np.float32)
+        self.alvo_exp = None
+        self.alvo_social = None
+        self._prox_cache = {}
+
+        t = self.tracos
+        pesos = np.array([1.0, 1.0, 0.8, 0.3 + 0.9 * t["sociabilidade"], 0.5])
+        self.pesos_nec = pesos / pesos.sum()
+        self.temperatura = 1.3 - 0.6 * t["disciplina"]   # quanto "imprevisível" ele é
+
+        self.bem = 0.6
+        self.soma_bem = 0.0
+        self.ticks_vivo = 0
+        self.ultima_acao = "descansar"
+        self.sucesso = True
+        self.bonus = 0.0
+        self.pensamento = ""
+        self.cont = Counter()
+        self.ver()
+
+    # ================= percepção =================
+    def ver(self):
+        r = RAIO_VISAO
+        y0, y1 = max(0, self.y - r), min(ALTURA, self.y + r + 1)
+        x0, x1 = max(0, self.x - r), min(LARGURA, self.x + r + 1)
+        novos = int((self.mem_tipo[y0:y1, x0:x1] < 0).sum())
+        m = self.sim.mundo
+        self.mem_tipo[y0:y1, x0:x1] = m.tipo[y0:y1, x0:x1]
+        self.mem_qtd[y0:y1, x0:x1] = m.qtd[y0:y1, x0:x1]
+        self._prox_cache = {}
+        if novos:
+            self.bonus += 0.003 * self.tracos["curiosidade"] * novos
+
+    def mais_proximo(self, tipo):
+        """Recurso conhecido (pela memória) mais próximo."""
+        if tipo in self._prox_cache:
+            return self._prox_cache[tipo]
+        idx = np.flatnonzero((self.mem_tipo.ravel() == tipo) & (self.mem_qtd.ravel() > 0))
+        res = None
+        if len(idx):
+            d = np.maximum(np.abs(M.XF[idx] - self.x), np.abs(M.YF[idx] - self.y))
+            k = int(np.argmin(d))
+            res = (int(d[k]), int(M.XF[idx[k]]), int(M.YF[idx[k]]))
+        self._prox_cache[tipo] = res
+        return res
+
+    def casa_ref(self):
+        if self.casa is not None and self.casa.completa:
+            return self.casa
+        if self.conjuge is not None:
+            c = self.sim.seres[self.conjuge].casa
+            if c is not None and c.completa:
+                return c
+        return self.casa
+
+    def em_casa(self):
+        c = self.casa_ref()
+        return c is not None and c.completa and (c.x, c.y) == (self.x, self.y)
+
+    def perceber(self):
+        x = np.zeros(N_ENTRADAS)
+        x[0:5] = self.nec
+        x[5] = self.saude
+        x[6:18] = np.log1p(self.inv) / LOG_CAP
+        i = 18
+        for t in TIPOS_RECURSO:
+            p = self.mais_proximo(t)
+            if p is not None:
+                x[i], x[i + 1] = 1 / (1 + p[0]), 1
+            i += 2
+        c = self.casa_ref()                                   # 28
+        if c is not None:
+            x[28] = float(c.completa)
+            x[29] = float(not c.completa)
+            x[30] = c.progresso / CASA_CUSTO
+            x[31] = 1 / (1 + cheb(self.x, self.y, c.x, c.y))
+            x[32] = float(self.em_casa())
+        o = self.alvo_social                                  # 33
+        if o is not None:
+            d = cheb(self.x, self.y, o.x, o.y)
+            r = self.rel[o.id]
+            x[33], x[34] = 1 / (1 + d), float(d <= 1)
+            x[35], x[36], x[37] = r
+            x[38] = float(self.conjuge == o.id)
+        if self.conjuge is not None:
+            s = self.sim.seres[self.conjuge]
+            x[39] = 1
+            x[40] = 1 / (1 + cheb(self.x, self.y, s.x, s.y))
+        x[41] = len(self.receitas) / N_RECEITAS              # 41
+        x[42] = float(self._receitas_possiveis().any())
+        m = self.sim.mundo
+        ang = 2 * np.pi * m.hora / 240
+        x[43], x[44], x[45] = np.sin(ang), np.cos(ang), float(m.noite)
+        x[46] = float(self.sucesso)
+        x[47] = np.tanh(self.cerebro.recompensa)
+        x[48] = 1.0 if self.sexo == "M" else 0.0
+        return x
+
+    # ================= valores (o que cada coisa significa pra ELE agora) =================
+    def valor_item(self, i):
+        n = ITENS[i]
+        t = self.tracos
+        casa_ok = self.casa_ref() is not None and self.casa_ref().completa
+        if n in ("comida", "refeicao"):
+            base = 1.2 - self.nec[FOME]
+        elif n in ("madeira", "pedra", "tabua"):
+            base = 0.15 if casa_ok else 0.6
+        elif n in ("ouro", "joia"):
+            base = 0.2 + 0.6 * t["ganancia"]
+        elif n == "fibra":
+            base = 0.3 + 0.4 * (1 - self.nec[CONFORTO])
+        elif n == "roupa":
+            base = 0.1 if self.inv[i] else 0.8 * (1 - self.nec[CONFORTO]) + 0.2
+        else:
+            base = 0.05 if self.inv[i] else 0.6
+        return base * np.sqrt(VALOR_ITEM[n]) / (1 + 0.3 * self.inv[i])
+
+    def riqueza(self):
+        v = sum(VALOR_ITEM[n] * self.inv[i] for i, n in enumerate(ITENS))
+        if self.casa is not None and self.casa.completa:
+            v += VALOR_CASA
+        return v
+
+    def calcular_bem(self):
+        base = float(self.pesos_nec @ self.nec)
+        bonus = 0.0
+        t = self.tracos
+        if self.conjuge is not None:
+            bonus += 0.1 * (0.5 + 0.5 * self.rel[self.conjuge][0])
+        c = self.casa_ref()
+        if c is not None and c.completa:
+            bonus += 0.08
+        bonus += 0.04 * t["ganancia"] * np.log1p(self.riqueza()) / np.log(50)
+        amigos = [s.bem * max(self.rel[s.id][0], 0) for s in self.sim.seres if s is not self and s.vivo]
+        if amigos:
+            bonus += 0.06 * t["empatia"] * float(np.mean(amigos))
+        return (0.85 * base + bonus) * (0.5 + 0.5 * self.saude)
+
+    # ================= decisão =================
+    def escolher_alvo(self, pesos):
+        melhor, melhor_v = None, -1e9
+        for s in self.sim.seres:
+            if s is self or not s.vivo:
+                continue
+            r = self.rel[s.id]
+            prox = 1 / (1 + cheb(self.x, self.y, s.x, s.y) / 3)
+            v = pesos[0] * r[0] + pesos[1] * prox + pesos[2] * r[2]
+            if v > melhor_v:
+                melhor, melhor_v = s, v
+        return melhor
+
+    def _receitas_possiveis(self):
+        m = np.zeros(N_RECEITAS, bool)
+        for k in self.receitas:
+            (a, b), _ = LISTA_RECEITAS[k]
+            ia, ib = IDX[a], IDX[b]
+            m[k] = self.inv[ia] >= 2 if ia == ib else (self.inv[ia] >= 1 and self.inv[ib] >= 1)
+        return m
+
+    def _material(self):
+        return any(self.inv[IDX[n]] > 0 for n, _ in MATERIAL_CASA)
+
+    def mascara(self):
+        """Só bloqueia o que é FISICAMENTE impossível (comer sem ter comida etc.)."""
+        m = np.ones(N_ACOES, bool)
+        total = int(self.inv.sum())
+        m[A["comer"]] = self.inv[IDX["comida"]] + self.inv[IDX["refeicao"]] > 0
+        m[A["fabricar"]] = self._receitas_possiveis().any()
+        m[A["experimentar"]] = total >= 2
+        m[A["ir_casa"]] = self.casa_ref() is not None
+        obra = self._obra()
+        m[A["construir"]] = self._material() and not (obra is not None and obra.completa)
+        m[A["divorciar"]] = self.conjuge is not None
+        o = self.alvo_social
+        tem = o is not None
+        m[A["conversar"]] = tem
+        m[A["presentear"]] = tem and total > 0
+        m[A["propor_troca"]] = tem and total > 0 and o.inv.sum() > 0
+        m[A["propor_casamento"]] = tem and self.conjuge is None and o.conjuge is None
+        m[A["ensinar"]] = tem and len(self.receitas - o.receitas) > 0
+        m[A["roubar"]] = tem and o.inv.sum() > 0
+        return m
+
+    def agir(self):
+        o = self.cerebro.pensar(self.perceber())
+        self.alvo_social = self.escolher_alvo(o[SL_PESSOA])
+        if self.nec[ENERGIA] < 0.02:            # desmaio de cansaço: o corpo obriga a dormir
+            a = A["dormir"]
+            self.cerebro.memoria = None
+        else:
+            a = self.cerebro.escolher(self.mascara(), self.temperatura, self.rng)
+        bem_ant = self.bem
+        self.bonus = 0.0
+        nome = ACOES[a]
+        self.sucesso = bool(self.executar(nome))
+        self.ultima_acao = nome
+        self.cont[nome] += 1
+        self.passivo()
+        self.ver()
+        self.bem = self.calcular_bem()
+        self.cerebro.recompensa = 5 * (self.bem - bem_ant) + 0.1 * (self.bem - 0.6) + self.bonus
+        self.soma_bem += self.bem
+        self.ticks_vivo += 1
+        self._pensamento(nome)
+        if self.saude <= 0:
+            self.sim.colapso(self)
+
+    def _pensamento(self, nome):
+        baixa = int(np.argmin(self.nec))
+        motivo = f" ({NECESSIDADES[baixa]} baixa)" if self.nec[baixa] < 0.35 else ""
+        alvo = ""
+        if nome in ACOES_SOCIAIS and self.alvo_social is not None:
+            alvo = f" com {self.alvo_social.nome}" if nome == "conversar" else f" → {self.alvo_social.nome}"
+        fim = "" if self.sucesso else " ...não deu certo"
+        self.pensamento = f"{FALAS[nome]}{alvo}{motivo}{fim}"
+
+    # ================= corpo / movimento =================
+    def mover_para(self, tx, ty, adjacente=True):
+        d = cheb(self.x, self.y, tx, ty)
+        if d == 0 or (adjacente and d <= 1):
+            return True
+        m = self.sim.mundo
+        dx, dy = int(np.sign(tx - self.x)), int(np.sign(ty - self.y))
+        for mx, my in ((dx, dy), (dx, 0), (0, dy)):
+            if (mx or my) and m.passavel(self.x + mx, self.y + my):
+                self.x += mx
+                self.y += my
+                break
+        else:
+            viz = [(a, b) for a in (-1, 0, 1) for b in (-1, 0, 1)
+                   if (a or b) and m.passavel(self.x + a, self.y + b)]
+            if viz:
+                a, b = viz[self.rng.integers(len(viz))]
+                self.x += a
+                self.y += b
+        self.nec[ENERGIA] -= 0.001
+        return False
+
+    def explorar(self):
+        a = self.alvo_exp
+        if a is None or (a[0], a[1]) == (self.x, self.y) or self.mem_tipo[a[1], a[0]] >= 0:
+            a = None
+            for _ in range(25):
+                x, y = int(self.rng.integers(LARGURA)), int(self.rng.integers(ALTURA))
+                if self.mem_tipo[y, x] < 0:
+                    if a is None or cheb(self.x, self.y, x, y) < cheb(self.x, self.y, *a):
+                        a = (x, y)
+            if a is None:
+                a = (int(self.rng.integers(LARGURA)), int(self.rng.integers(ALTURA)))
+            self.alvo_exp = a
+        self.mover_para(a[0], a[1], adjacente=False)
+        return True
+
+    def _pegar(self, item, n=1):
+        livre = CAPACIDADE - int(self.inv.sum())
+        n = min(n, livre)
+        if n > 0:
+            self.inv[IDX[item]] += n
+        return n > 0
+
+    def obter(self, tipo):
+        p = self.mais_proximo(tipo)
+        if p is None:
+            self.explorar()
+            return False
+        d, tx, ty = p
+        if d > 1:
+            self.mover_para(tx, ty)
+            return True
+        m = self.sim.mundo
+        if m.qtd[ty, tx] <= 0:
+            self.mem_qtd[ty, tx] = 0
+            self._prox_cache = {}
+            return False
+        self.nec[ENERGIA] -= 0.003
+        if tipo == M.AGUA:
+            self.nec[SEDE] = min(1.0, self.nec[SEDE] + 0.4)
+            return True
+        if tipo == M.ARVORE:
+            item, ferr = "madeira", "machado"
+        elif tipo == M.ROCHA:
+            item, ferr = "pedra", "picareta"
+        elif tipo == M.ARBUSTO:
+            item, ferr = "comida", "cesta"
+        else:
+            item, ferr = "ouro", "picareta"
+            if not self.inv[IDX["picareta"]] and self.rng.random() > 0.3:
+                return False
+        n = 2 if (self.inv[IDX[ferr]] and m.qtd[ty, tx] >= 2 and tipo != M.OURO) else 1
+        if not self._pegar(item, n):
+            return False
+        m.qtd[ty, tx] -= n
+        if tipo == M.ARBUSTO and self.rng.random() < 0.35:
+            self._pegar("fibra")
+        return True
+
+    # ================= ações =================
+    def executar(self, nome):
+        a = A[nome]
+        if a in ACAO_RECURSO:
+            return self.obter(ACAO_RECURSO[a])
+        if nome in ACOES_SOCIAIS:
+            return self._social(nome)
+        return getattr(self, "acao_" + nome)()
+
+    def acao_explorar(self):
+        return self.explorar()
+
+    def acao_descansar(self):
+        self.nec[ENERGIA] += 0.004
+        return True
+
+    def acao_ir_casa(self):
+        c = self.casa_ref()
+        if c is None:
+            return False
+        self.mover_para(c.x, c.y, adjacente=False)
+        return True
+
+    def acao_comer(self):
+        if self.inv[IDX["refeicao"]]:
+            self.inv[IDX["refeicao"]] -= 1
+            self.nec[FOME] += 0.55
+        elif self.inv[IDX["comida"]]:
+            self.inv[IDX["comida"]] -= 1
+            self.nec[FOME] += 0.28
+        else:
+            return False
+        return True
+
+    def acao_dormir(self):
+        ganho = 0.05 if self.em_casa() else 0.025
+        if self.sim.mundo.noite:
+            ganho *= 1.5
+        self.nec[ENERGIA] += ganho
+        return True
+
+    def _obra(self):
+        if self.casa is not None:
+            return self.casa
+        if self.conjuge is not None:
+            return self.sim.seres[self.conjuge].casa
+        return None
+
+    def acao_construir(self):
+        m = self.sim.mundo
+        obra = self._obra()
+        if obra is None:
+            if not m.pode_construir(self.x, self.y):
+                return False
+            obra = self.casa = m.nova_casa(self.x, self.y, self.id)
+            self.sim.evento("obra", f"{self.nome} começou a construir uma casa")
+        if obra.completa:
+            return False
+        if cheb(self.x, self.y, obra.x, obra.y) > 1:
+            self.mover_para(obra.x, obra.y)
+            return True
+        for item, pts in MATERIAL_CASA:
+            if self.inv[IDX[item]]:
+                self.inv[IDX[item]] -= 1
+                obra.progresso += pts
+                break
+        else:
+            return False
+        self.nec[ENERGIA] -= 0.005
+        if obra.progresso >= CASA_CUSTO:
+            obra.completa = True
+            self.bonus += 0.5
+            dono = self.sim.seres[obra.dono].nome
+            self.sim.evento("casa", f"{self.nome} terminou a casa" + ("" if obra.dono == self.id else f" de {dono}"))
+        return True
+
+    def _combinar(self, k):
+        (a, b), prod = LISTA_RECEITAS[k]
+        self.inv[IDX[a]] -= 1
+        self.inv[IDX[b]] -= 1
+        self.inv[IDX[prod]] += 1
+
+    def acao_experimentar(self):
+        tem = np.flatnonzero(self.inv > 0)
+        if len(tem) == 0:
+            return False
+        a = int(self.rng.choice(tem))
+        cand = [b for b in tem if b != a] + ([a] if self.inv[a] >= 2 else [])
+        if not cand:
+            return False
+        b = int(self.rng.choice(cand))
+        chave = tuple(sorted((ITENS[a], ITENS[b])))
+        self.nec[ENERGIA] -= 0.002
+        if chave not in RECEITAS:
+            return False
+        k = next(i for i, (c, _) in enumerate(LISTA_RECEITAS) if c == chave)
+        self._combinar(k)
+        if k not in self.receitas:
+            self.receitas.add(k)
+            self.bonus += 0.2 + 0.6 * self.tracos["curiosidade"]
+            self.sim.evento("descoberta", f"{self.nome} DESCOBRIU: {chave[0]} + {chave[1]} = {RECEITAS[chave]}")
+        return True
+
+    def acao_fabricar(self):
+        k = self.cerebro.escolher_cabeca(SL_RECEITA, self._receitas_possiveis(), self.rng)
+        if k is None:
+            return False
+        self._combinar(k)
+        self.nec[ENERGIA] -= 0.002
+        self.sim.contar("fabricou")
+        return True
+
+    def acao_divorciar(self):
+        if self.conjuge is None:
+            return False
+        outro = self.sim.seres[self.conjuge]
+        self.sim.divorcio(self, outro)
+        return True
+
+    # ---------- sociais ----------
+    def _social(self, nome):
+        o = self.alvo_social
+        if o is None:
+            return False
+        if cheb(self.x, self.y, o.x, o.y) > 1:
+            self.mover_para(o.x, o.y)          # vai até a pessoa
+            return True
+        return getattr(self, "soc_" + nome)(o)
+
+    def _afinidade(self, de, para, delta):
+        r = de.rel[para.id]
+        r[0] = float(np.clip(r[0] + delta, -1, 1))
+
+    def soc_conversar(self, o):
+        if not o.avaliar_proposta("conversa", self):          # o outro pode não querer papo
+            self._afinidade(self, o, -0.01)
+            self.nec[SOCIAL] = max(0.0, self.nec[SOCIAL] - 0.02)
+            self.sim.contar("conversa_recusada")
+            return False
+        comp = self.sim.compat[self.id][o.id]
+        d = 0.04 * (comp - 0.5) + self.rng.normal(0, 0.02) + 0.02 * (o.bem - 0.5)
+        self._afinidade(self, o, d + 0.01)
+        self._afinidade(o, self, d + 0.01)
+        clima = 0.5 * (self.rel[o.id][0] + o.rel[self.id][0])   # conversa boa com quem gosta
+        extra = 0.08 if self.conjuge == o.id else 0.0
+        for s in (self, o):
+            s.nec[SOCIAL] = min(1.0, s.nec[SOCIAL] + 0.15 * (0.7 + 0.3 * clima) + extra)
+        if self.rel[o.id][0] > 0.3:
+            self.rel[o.id][2] = min(1.0, self.rel[o.id][2] + 0.005)
+        self.sim.contar("conversa")
+        return True
+
+    def soc_presentear(self, o):
+        i = self.cerebro.escolher_cabeca(SL_DAR, self.inv > 0, self.rng)
+        if i is None or not o._pegar(ITENS[i]):
+            return False
+        self.inv[i] -= 1
+        self._afinidade(o, self, 0.04 + 0.01 * VALOR_ITEM[ITENS[i]])
+        o.rel[self.id][1] = min(1.0, o.rel[self.id][1] + 0.03)
+        self.bonus += 0.05 * self.tracos["empatia"]
+        self.sim.evento("presente", f"{self.nome} deu {ITENS[i]} para {o.nome}")
+        return True
+
+    def avaliar_proposta(self, tipo, de, recebo=None, dou=None):
+        """A rede de avaliação (genética + personalidade) decide se aceita."""
+        v = np.zeros(N_ENT_AVAL)
+        v[0] = float(tipo == "troca")
+        v[1] = float(tipo == "casamento")
+        if recebo is not None:
+            v[2] = self.valor_item(recebo)
+            v[3] = self.valor_item(dou)
+        v[4:7] = self.rel[de.id]
+        v[7] = self.bem
+        v[8] = np.log1p(de.riqueza()) / 4
+        v[9] = np.log1p(self.riqueza()) / 4
+        v[10] = self.nec[SOCIAL]
+        v[11] = float(tipo == "conversa")
+        return self.rng.random() < self.cerebro.avaliar(v)
+
+    def soc_propor_troca(self, o):
+        dou = self.cerebro.escolher_cabeca(SL_DAR, self.inv > 0, self.rng)
+        quero = self.cerebro.escolher_cabeca(SL_QUERER, o.inv > 0, self.rng)
+        if dou is None or quero is None or dou == quero:
+            return False
+        if o.avaliar_proposta("troca", self, recebo=dou, dou=quero):
+            self.inv[dou] -= 1
+            o.inv[dou] += 1
+            o.inv[quero] -= 1
+            self.inv[quero] += 1
+            for a, b in ((self, o), (o, self)):
+                a.rel[b.id][1] = min(1.0, a.rel[b.id][1] + 0.03)
+                self._afinidade(a, b, 0.01)
+            verbo = "comprou" if ITENS[dou] == "ouro" else ("vendeu" if ITENS[quero] == "ouro" else "trocou")
+            self.sim.evento("troca", f"{self.nome} {verbo}: deu {ITENS[dou]} a {o.nome} por {ITENS[quero]}")
+            return True
+        self._afinidade(self, o, -0.01)
+        self.sim.contar("troca_recusada")
+        return False
+
+    def soc_propor_casamento(self, o):
+        if self.conjuge is not None or o.conjuge is not None:
+            return False
+        if o.avaliar_proposta("casamento", self):
+            self.sim.casamento(self, o)
+            return True
+        self._afinidade(self, o, -0.03)
+        self.nec[SOCIAL] = max(0.0, self.nec[SOCIAL] - 0.05)
+        self.sim.evento("recusa", f"{o.nome} recusou o pedido de casamento de {self.nome}")
+        return False
+
+    def soc_ensinar(self, o):
+        novas = list(self.receitas - o.receitas)
+        if not novas:
+            return False
+        k = int(self.rng.choice(novas))
+        o.receitas.add(k)
+        self._afinidade(o, self, 0.05)
+        for s in (self, o):
+            s.nec[SOCIAL] = min(1.0, s.nec[SOCIAL] + 0.05)
+        (a, b), p = LISTA_RECEITAS[k]
+        self.sim.evento("ensino", f"{self.nome} ensinou {o.nome} a fazer {p}")
+        return True
+
+    def soc_roubar(self, o):
+        tem = np.flatnonzero(o.inv > 0)
+        if len(tem) == 0:
+            return False
+        testemunhas = [s for s in self.sim.seres if s is not self and s is not o and s.vivo
+                       and cheb(self.x, self.y, s.x, s.y) <= RAIO_VISAO]
+        for t in testemunhas:                       # quem viu, não esquece
+            self._afinidade(t, self, -0.1)
+            t.rel[self.id][1] = max(0.0, t.rel[self.id][1] - 0.15)
+        visto = f" (visto por {', '.join(t.nome for t in testemunhas)})" if testemunhas else ""
+        if self.rng.random() < 0.6:
+            i = int(self.rng.choice(tem))
+            if not self._pegar(ITENS[i]):
+                return False
+            o.inv[i] -= 1
+            self._afinidade(o, self, -0.35)
+            o.rel[self.id][1] = max(0.0, o.rel[self.id][1] - 0.4)
+            self.sim.evento("roubo", f"{self.nome} roubou {ITENS[i]} de {o.nome}{visto}")
+            return True
+        self._afinidade(o, self, -0.2)
+        o.rel[self.id][1] = max(0.0, o.rel[self.id][1] - 0.2)
+        self.sim.evento("roubo", f"{o.nome} pegou {self.nome} tentando roubar{visto}")
+        return False
+
+    # ================= metabolismo =================
+    def passivo(self):
+        dec = DECAIMENTO.copy()
+        if self.inv[IDX["roupa"]]:
+            dec[CONFORTO] *= 0.5
+        if self.em_casa():
+            self.nec[CONFORTO] += 0.02
+        elif self.sim.mundo.noite:
+            dec[CONFORTO] += 0.002
+        if self.conjuge is not None:
+            s = self.sim.seres[self.conjuge]
+            if cheb(self.x, self.y, s.x, s.y) <= 2:
+                self.nec[SOCIAL] += 0.01
+        self.nec -= dec
+        np.clip(self.nec, 0, 1, out=self.nec)
+        if self.nec[FOME] <= 0 or self.nec[SEDE] <= 0:
+            self.saude -= 0.008
+        elif self.nec[FOME] > 0.3 and self.nec[SEDE] > 0.3:
+            self.saude += 0.003
+        if self.nec[ENERGIA] <= 0:
+            self.saude -= 0.003
+        self.saude = float(np.clip(self.saude, 0, 1))
