@@ -7,7 +7,7 @@ A cada tick o cérebro recebe a percepção e decide sozinho o que fazer.
 from collections import Counter
 import numpy as np
 
-from .config import (ALTURA, LARGURA, RAIO_VISAO, CAPACIDADE, ITENS, IDX, N_ITENS,
+from .config import (ALTURA, LARGURA, RAIO_VISAO, CAPACIDADE, CAPACIDADE_CESTA, QUEBRA_FERRAMENTA, GASTO_ROUPA, ITENS, IDX, N_ITENS,
                      RECEITAS, LISTA_RECEITAS, N_RECEITAS, VALOR_ITEM, VALOR_CASA, CASA_CUSTO,
                      MATERIAL_CASA, NECESSIDADES, DECAIMENTO, TRACOS, ACOES, A, N_ACOES,
                      ACOES_SOCIAIS, FALAS, N_ENTRADAS, N_ENT_AVAL)
@@ -66,6 +66,7 @@ class Ser:
         self.bonus = 0.0
         self.pensamento = ""
         self.cont = Counter()
+        self.pratica = {}                     # tipo de recurso -> quantas vezes já coletou
         self.livros = []                      # livros que carrega
         self.leitura = {}                     # livro -> páginas lidas
         self.lidos = set()
@@ -177,6 +178,11 @@ class Ser:
         x[65] = float(any(k in mt.perguntas for k in EXISTENCIAIS))   # angústia existencial aberta
         x[66] = min(1.0, len(mt.respostas) / 5)              # conclusões a que chegou
         x[67] = min(1.0, mt.bencaos / 3)                     # bênçãos que já sentiu
+        ang = 2 * np.pi * m.estacao                          # o ano: ele pode aprender a prever o inverno
+        x[68], x[69], x[70] = np.sin(ang), np.cos(ang), float(m.inverno)
+        x[71] = self.inv.sum() / self.capacidade()           # o quanto está carregado
+        if c is not None:
+            x[72] = np.log1p(c.estoque[IDX["comida"]] + c.estoque[IDX["refeicao"]]) / LOG_CAP
         return x
 
     def _livro_para_ler(self):
@@ -266,7 +272,11 @@ class Ser:
         """Só bloqueia o que é FISICAMENTE impossível (comer sem ter comida etc.)."""
         m = np.ones(N_ACOES, bool)
         total = int(self.inv.sum())
-        m[A["comer"]] = self.inv[IDX["comida"]] + self.inv[IDX["refeicao"]] > 0
+        est = self._estoque_casa()
+        m[A["comer"]] = (self.inv[IDX["comida"]] + self.inv[IDX["refeicao"]] > 0 or
+                         (est is not None and est[IDX["comida"]] + est[IDX["refeicao"]] > 0))
+        m[A["guardar"]] = est is not None and total > 0
+        m[A["retirar"]] = est is not None and est.sum() > 0 and total < self.capacidade()
         m[A["fabricar"]] = self._receitas_possiveis().any()
         m[A["experimentar"]] = total >= 2
         m[A["ir_casa"]] = self.casa_ref() is not None
@@ -366,8 +376,11 @@ class Ser:
         self.mover_para(a[0], a[1], adjacente=False)
         return True
 
+    def capacidade(self):
+        return CAPACIDADE + (CAPACIDADE_CESTA if self.inv[IDX["cesta"]] else 0)
+
     def _pegar(self, item, n=1):
-        livre = CAPACIDADE - int(self.inv.sum())
+        livre = self.capacidade() - int(self.inv.sum())
         n = min(n, livre)
         if n > 0:
             self.inv[IDX[item]] += n
@@ -401,10 +414,19 @@ class Ser:
             item, ferr = "ouro", "picareta"
             if not self.inv[IDX["picareta"]] and self.rng.random() > 0.3:
                 return False
-        n = 2 if (self.inv[IDX[ferr]] and m.qtd[ty, tx] >= 2 and tipo != M.OURO) else 1
+        usou = bool(self.inv[IDX[ferr]])
+        n = 2 if (usou and m.qtd[ty, tx] >= 2 and tipo != M.OURO) else 1
+        pr = self.pratica.get(tipo, 0)
+        if tipo != M.OURO and m.qtd[ty, tx] > n and self.rng.random() < min(0.4, pr / 250):
+            n += 1                                       # a prática deixa ele melhor nisso
         if not self._pegar(item, n):
             return False
+        self.pratica[tipo] = pr + 1
         m.qtd[ty, tx] -= n
+        if usou and ferr != "cesta" and self.rng.random() < QUEBRA_FERRAMENTA:
+            self.inv[IDX[ferr]] -= 1                     # ferramenta gasta e quebra
+            self.mente.lembrar(f"meu {ferr} quebrar")
+            self.sim.contar("quebrou")
         if tipo == M.ARBUSTO and self.rng.random() < 0.35:
             self._pegar("fibra")
         return True
@@ -438,7 +460,18 @@ class Ser:
         self.mover_para(c.x, c.y, adjacente=False)
         return True
 
+    def _estoque_casa(self):
+        return self.casa_ref().estoque if self.em_casa() else None
+
     def acao_comer(self):
+        est = self._estoque_casa()
+        if est is not None and not (self.inv[IDX["refeicao"]] or self.inv[IDX["comida"]]):
+            for nome, ganho in (("refeicao", 0.55), ("comida", 0.28)):
+                if est[IDX[nome]]:                        # em casa, come do que guardou
+                    est[IDX[nome]] -= 1
+                    self.nec[FOME] += ganho
+                    return True
+            return False
         if self.inv[IDX["refeicao"]]:
             self.inv[IDX["refeicao"]] -= 1
             self.nec[FOME] += 0.55
@@ -447,6 +480,28 @@ class Ser:
             self.nec[FOME] += 0.28
         else:
             return False
+        return True
+
+    def acao_guardar(self):
+        est = self._estoque_casa()
+        if est is None or not self.inv.sum():
+            return False
+        i = self.cerebro.escolher_cabeca(SL_DAR, self.inv > 0, self.rng)   # ELE escolhe o que guardar
+        est[i] += self.inv[i]
+        self.inv[i] = 0
+        self.sim.contar("guardou")
+        return True
+
+    def acao_retirar(self):
+        est = self._estoque_casa()
+        if est is None or not est.sum():
+            return False
+        i = self.cerebro.escolher_cabeca(SL_QUERER, est > 0, self.rng)
+        n = min(int(est[i]), self.capacidade() - int(self.inv.sum()))
+        if n <= 0:
+            return False
+        est[i] -= n
+        self.inv[i] += n
         return True
 
     def acao_dormir(self):
@@ -905,12 +960,20 @@ class Ser:
     # ================= metabolismo =================
     def passivo(self):
         dec = DECAIMENTO.copy()
-        if self.inv[IDX["roupa"]]:
+        roupa = self.inv[IDX["roupa"]] > 0
+        if roupa:
             dec[CONFORTO] *= 0.5
+            if self.rng.random() < GASTO_ROUPA:
+                self.inv[IDX["roupa"]] -= 1            # a roupa gasta
+        m = self.sim.mundo
         if self.em_casa():
             self.nec[CONFORTO] += 0.02
-        elif self.sim.mundo.noite:
-            dec[CONFORTO] += 0.002
+        else:
+            if m.noite:
+                dec[CONFORTO] += 0.002
+            if m.inverno:                            # frio: sem casa nem roupa, o corpo sofre
+                dec[CONFORTO] += 0.001 if roupa else 0.005
+                dec[ENERGIA] += 0.001
         if self.conjuge is not None:
             s = self.sim.seres[self.conjuge]
             if cheb(self.x, self.y, s.x, s.y) <= 2:
@@ -923,5 +986,7 @@ class Ser:
             self.saude += 0.003
         if self.nec[ENERGIA] <= 0:
             self.saude -= 0.003
+        if m.inverno and self.nec[CONFORTO] <= 0:
+            self.saude -= 0.003                      # frio demais
         self.nec[ENERGIA] = max(0.0, self.nec[ENERGIA] - 0.0015 * self.mente.tristeza)  # tristeza pesa no corpo
         self.saude = float(np.clip(self.saude, 0, 1))

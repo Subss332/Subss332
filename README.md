@@ -67,10 +67,18 @@ percepção (49 sinais) ──► rede neural recorrente (24 neurônios com mem�
 |---|---|
 | Sobreviver | explorar, buscar água, madeira, pedra, comida, ouro, comer, dormir, descansar |
 | Criar | **experimentar** (combinar 2 itens às cegas), **fabricar** (o que já sabem) |
-| Construir | construir casa (madeira = 1 ponto, pedra = 2, tábua = 3; a casa precisa de 12) |
+| Construir | construir casa (madeira = 1 ponto, pedra = 2, tábua = 3; a casa precisa de 12), **guardar** e **retirar** coisas da casa |
 | Economia | presentear, **propor troca** (ouro funciona como dinheiro: dar ouro é "comprar") |
 | Relações | conversar, **pedir em casamento**, **divorciar**, ensinar receitas, **roubar** |
 | Mente | **refletir**, **ler**, buscar livro, **escrever** livro, **desabafar**, emprestar livro, **chorar** |
+
+**Estações:** o ano tem 8 dias e os 3 últimos são **inverno**: os arbustos param de dar comida e faz
+frio fora de casa (sem casa nem roupa, a saúde cai). Ninguém avisa: o cérebro sente a época do ano
+e pode aprender a se preparar (casa, roupa, comida guardada) ou não.
+
+**Desgaste e progresso:** ferramentas quebram com o uso e roupas gastam. Cesta aumenta o quanto se
+carrega. Casa pronta serve de **depósito** (em casa dá para comer do estoque). Quem pratica uma coleta
+fica melhor nela e às vezes colhe mais.
 
 **Receitas escondidas:** eles **não sabem** que existem. Têm que descobrir experimentando
 (ex.: madeira + madeira = tábua, madeira + pedra = machado, ouro + ouro = joia, comida + madeira = refeição)

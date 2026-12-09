@@ -9,6 +9,11 @@ DURACAO_DIA = 240          # ticks por dia
 INICIO_NOITE = 170         # a partir deste tick do dia é noite
 RAIO_VISAO = 5
 CAPACIDADE = 30            # itens que cada ser consegue carregar
+CAPACIDADE_CESTA = 20      # com uma cesta carrega mais
+ANO_DIAS = 8               # um ano tem 8 dias...
+INVERNO_DIAS = 3           # ...e os 3 últimos são inverno: arbustos não dão comida e faz frio fora de casa
+QUEBRA_FERRAMENTA = 0.04   # chance de a ferramenta quebrar a cada uso
+GASTO_ROUPA = 1 / 720      # chance por tick de uma roupa se desgastar (~3 dias)
 
 # ---------------- Itens ----------------
 ITENS = ["comida", "madeira", "pedra", "ouro", "fibra",
@@ -53,6 +58,8 @@ ACOES = [
     # mente
     "refletir", "ler", "buscar_livro", "escrever", "desabafar", "dar_livro", "chorar",
     "orar",
+    # casa como depósito
+    "guardar", "retirar",
 ]
 NOME_CRIADOR = "o Criador"          # troque pelo nome que quiser
 A = {n: i for i, n in enumerate(ACOES)}
@@ -89,13 +96,15 @@ FALAS = {
     "dar_livro": "quero emprestar um livro",
     "chorar": "estou chorando",
     "orar": "vou orar ao Criador",
+    "guardar": "vou guardar coisas em casa",
+    "retirar": "vou pegar coisas que guardei em casa",
 }
 
 # ---------------- Os 4 seres ----------------
 NOMES = [("Caio", "M"), ("Davi", "M"), ("Lia", "F"), ("Maya", "F")]
 
 # ---------------- Cérebro ----------------
-N_ENTRADAS = 68                 # 49 corpo/mundo + 5 personalidade + 14 mente (tristeza, fé, crenças...)
+N_ENTRADAS = 73                 # 49 corpo/mundo + 5 personalidade + 14 mente + 5 estação/carga/estoque
 N_OCULTOS = 24
 N_SAIDAS = N_ACOES + N_ITENS * 2 + N_RECEITAS + 3 + 1   # ações | dar | querer | receita | pessoa | valor
 N_IDEIAS_AVAL = 8               # = número de ideias (vida/livros.py confere)

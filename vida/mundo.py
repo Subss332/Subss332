@@ -1,6 +1,6 @@
 """O mundo: um mapa de recursos que se regeneram. Nenhuma inteligência aqui."""
 import numpy as np
-from .config import LARGURA, ALTURA, DURACAO_DIA, INICIO_NOITE
+from .config import LARGURA, ALTURA, DURACAO_DIA, INICIO_NOITE, ANO_DIAS, INVERNO_DIAS, N_ITENS
 from .livros import livros_dos_antigos
 
 VAZIO, AGUA, ARVORE, ROCHA, ARBUSTO, OURO = range(6)
@@ -17,6 +17,7 @@ class Casa:
         self.x, self.y, self.dono = x, y, dono
         self.progresso = 0
         self.completa = False
+        self.estoque = np.zeros(N_ITENS, np.int32)   # o que foi guardado dentro
 
 
 class Mundo:
@@ -89,6 +90,15 @@ class Mundo:
 
     # ---------- tempo ----------
     @property
+    def estacao(self):
+        """Fase do ano (0..1)."""
+        return (((self.dia - 1) % ANO_DIAS) + self.hora / DURACAO_DIA) / ANO_DIAS
+
+    @property
+    def inverno(self):
+        return (self.dia - 1) % ANO_DIAS >= ANO_DIAS - INVERNO_DIAS
+
+    @property
     def dia(self):
         return self.tick // DURACAO_DIA + 1
 
@@ -105,6 +115,8 @@ class Mundo:
         if self.tick % 10 == 0:
             falta = self.qtd < MAX_QTD[self.tipo]
             cresce = falta & (self.rng.random(self.tipo.shape) < REGEN[self.tipo] * 10)
+            if self.inverno:
+                cresce &= self.tipo != ARBUSTO          # no inverno os arbustos não dão fruto
             self.qtd[cresce] += 1
 
     # ---------- consultas ----------

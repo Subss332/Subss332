@@ -57,8 +57,8 @@ class Monitor:
                 self.add(t, "BUG", f"{n}: necessidade fora de [0,1]: {np.round(s.nec, 3)}", ("nec", s.id))
             if s.inv.min() < 0:
                 self.add(t, "BUG", f"{n}: inventário negativo: {dict(zip(ITENS, s.inv))}", ("inv", s.id))
-            if s.inv.sum() > 30:
-                self.add(t, "BUG", f"{n}: carrega {s.inv.sum()} itens (> capacidade 30)", ("cap", s.id))
+            if s.inv.sum() > s.capacidade():
+                self.add(t, "BUG", f"{n}: carrega {s.inv.sum()} itens (> capacidade {s.capacidade()})", ("cap", s.id))
             if not np.isfinite(s.cerebro.Wo).all() or np.abs(s.cerebro.Wo).max() > 50:
                 self.add(t, "BUG", f"{n}: pesos do cérebro explodiram (max {np.abs(s.cerebro.Wo).max():.1f})", ("wo", s.id))
             if not sim.mundo.passavel(s.x, s.y):
@@ -214,7 +214,7 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
     # ---- barra de status ----
     ms = np.mean(mon.tempo_ms) if mon.tempo_ms else 0
     n_bugs = sum(1 for b in mon.bugs if b[1] in ("BUG", "ERRO"))
-    status = (f"dia {m.dia} hora {m.hora:3d} {'NOITE' if noite else 'dia'} | tick {m.tick} | {tps} ticks/s | "
+    status = (f"dia {m.dia} hora {m.hora:3d} {'NOITE' if noite else 'dia'} {'INVERNO' if m.inverno else ''} | tick {m.tick} | {tps} ticks/s | "
               f"{ms:.2f} ms/tick | bugs {n_bugs} | {'PAUSADO' if pausado else 'rodando'}")
     _txt(tela, fonte, status, 6, MAPA_H + 4, (255, 255, 120))
     _txt(tela, fonte_p, "ESPAÇO pausa | N passo | +/- velocidade | 1 eventos 2 técnico 3 bugs 4 estatísticas | "
@@ -230,7 +230,10 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
         _txt(tela, fonte_p, n, 6 + i * 105, y0 + 18)
         _barra(tela, 6 + i * 105, y0 + 32, 95, v, (200, 80, 80) if n == "tristeza" else (80, 200, 80))
     inv = " ".join(f"{ITENS[i]}:{q}" for i, q in enumerate(s.inv) if q) or "-"
-    _txt(tela, fonte_p, f"inventário: {inv}", 6, y0 + 46)
+    c = s.casa_ref()
+    est = " ".join(f"{ITENS[i]}:{q}" for i, q in enumerate(c.estoque) if q) if c is not None else ""
+    _txt(tela, fonte_p, f"inventário ({int(s.inv.sum())}/{s.capacidade()}): {inv}" + (f"   | em casa: {est}" if est else ""),
+         6, y0 + 46)
     _txt(tela, fonte_p, f"pensa: {s.pensamento}", 6, y0 + 62)
     perg = list(mt.perguntas.values())
     _txt(tela, fonte_p, f"pergunta: {perg[0] if perg else '-'}"[:140], 6, y0 + 78, (200, 160, 255))
