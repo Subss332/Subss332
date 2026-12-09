@@ -24,8 +24,9 @@ python main.py viver --dias 30                        # sem tela, relatório por
 python main.py viver --dias 10 --continuar            # continua o MESMO mundo (eles lembram de tudo)
 ```
 
-Ao sair (fim dos dias ou Ctrl+C), o mundo é salvo em `dados/mundo.pkl` e a história
-completa (casamentos, brigas, descobertas...) em `dados/cronica.txt`.
+Ao sair (fim dos dias ou Ctrl+C), o mundo é salvo em `dados/mundo.pkl`, a história
+completa (casamentos, brigas, descobertas...) em `dados/cronica.txt` e o **mundo interior**
+de cada um (o que sentiu, perguntou, concluiu e leu) em `dados/diarios.txt`.
 
 ## Como eles "pensam"
 
@@ -63,6 +64,7 @@ percepção (49 sinais) ──► rede neural recorrente (24 neurônios com mem�
 | Construir | construir casa (madeira = 1 ponto, pedra = 2, tábua = 3; a casa precisa de 12) |
 | Economia | presentear, **propor troca** (ouro funciona como dinheiro: dar ouro é "comprar") |
 | Relações | conversar, **pedir em casamento**, **divorciar**, ensinar receitas, **roubar** |
+| Mente | **refletir**, **ler**, buscar livro, **escrever** livro, **desabafar**, emprestar livro, **chorar** |
 
 **Receitas escondidas:** eles **não sabem** que existem. Têm que descobrir experimentando
 (ex.: madeira + madeira = tábua, madeira + pedra = machado, ouro + ouro = joia, comida + madeira = refeição)
@@ -72,6 +74,60 @@ e podem **ensinar** uns aos outros.
 gosta de alguém pode recusar conversa, troca ou casamento. O divórcio dói nos dois. Ficar sem
 comida ou água acaba com a saúde (no `viver` eles desmaiam e perdem metade das coisas; no treino morrem).
 
+## A mente: tristeza, pensamento e questionamento
+
+Nada disso é roteirizado. Não existe regra do tipo "se divorciou, fica triste" nem "à noite, pensa na morte".
+
+**Tristeza e alegria nascem da decepção e da surpresa.** O cérebro de cada ser está sempre
+prevendo como vai ser o próprio futuro. Quando a vida sai **pior do que ele esperava**, essa
+diferença vira tristeza; quando sai melhor, vira alegria. Por isso cada um fica triste com coisas
+diferentes: um divórcio arrasa quem esperava muito do casamento e quase não afeta quem não esperava.
+A tristeza pesa no corpo (cansa) e na felicidade, mas o que fazer com ela é escolha de cada um:
+chorar, desabafar com alguém, ler, refletir, se isolar ou nada. Os outros **veem** quando alguém está triste.
+
+**Crenças próprias.** Ao **refletir**, o ser revisa a própria memória de vida, reaprende com ela
+e tira conclusões ("conversar me faz bem", "Caio não me faz bem"). As conclusões podem estar erradas,
+como acontece com pessoas, e ele pode mudar de ideia depois.
+
+**Perguntas existenciais** surgem de contradições que a mente mede:
+
+| Pergunta | Surge quando... |
+|---|---|
+| "Por que eu estou tão triste? Será que é por causa da separação?" | a tristeza passa de um limite (e ele tenta achar a causa no que viveu) |
+| "Pra que serve tudo isso? Comer, beber, dormir... e tudo de novo amanhã?" | o corpo está bem mas ele continua triste, ou a vida virou rotina sem alegria |
+| "Eu sabia que isso não me faz bem e fiz mesmo assim. Eu escolho o que faço... ou alguma coisa escolhe por mim?" | ele faz algo que ele mesmo concluiu que faz mal (o livre-arbítrio dele é real e imprevisível até para ele) |
+| "Por que eu continuo a fazer isso se não me faz bem?" | ele percebe um hábito ruim |
+| "O que acontece quando a gente apaga?" | ele desmaia ou vê alguém desmaiar/morrer |
+| "Quem escreveu esses livros? Existiu alguém antes de nós?" | ele lê um livro dos Antigos (ninguém sabe a resposta) |
+| "Por que eu sou tão diferente dos outros?" | a personalidade dele não combina com a de ninguém |
+| "Será que ela/ele sente o mesmo que eu?" | sente atração por alguém que conhece |
+
+As respostas podem vir de **livros**, de **outra pessoa** (desabafando) ou da **própria experiência**.
+Nesse último caso cada um chega à própria conclusão; por exemplo, o sentido da vida de um pode ser
+"estar perto da Maya" e o de outro "construir". Dúvidas também **contagiam**: quem escuta um
+desabafo existencial pode começar a se perguntar a mesma coisa.
+
+**Livros.** No começo há 11 livros deixados pelos "Antigos" espalhados pelo mapa (aparecem como `B`).
+Ninguém sabe o que tem dentro antes de ler, e ninguém é obrigado a ler. Ler leva tempo e traz:
+
+- **técnicas:** receitas, como tábua, machado, roupa e papel;
+- **mapas:** onde tem ouro;
+- **ideias**, que mudam a mente de quem as aprende:
+
+| Livro | Ideia | O que muda |
+|---|---|---|
+| Tudo passa | impermanência | a tristeza passa mais rápido |
+| As mãos que constroem | trabalho | trabalhar dá sentido |
+| Cartas a um amigo | amizade | desabafar e conversar consolam mais |
+| Sobre o fim das coisas | finitude | as alegrias ficam mais intensas |
+| Dois caminhos, uma casa | amor | o casamento pesa mais na felicidade |
+| Pergunte sempre | questionar | reflete melhor, chega a conclusões próprias |
+| Sobre a escolha | liberdade | fica menos impulsivo |
+
+Com **papel** (fibra + tábua, que eles têm de descobrir) eles podem **escrever os próprios livros**,
+com o que sabem, as ideias que aprenderam e as conclusões a que chegaram. Esses livros podem ser
+emprestados e lidos pelos outros. No treino, quando alguém morre, os livros dele ficam no chão para quem vier depois.
+
 ## Arquivos
 
 ```
@@ -80,6 +136,8 @@ vida/config.py      constantes e leis do mundo
 vida/mundo.py       mapa, recursos que se regeneram, casas
 vida/cerebro.py     genoma + rede neural + aprendizado
 vida/ser.py         o ser: percepção, corpo, ações, relações
+vida/mente.py       emoções, crenças, perguntas, conclusões
+vida/livros.py      livros e ideias
 vida/simulacao.py   junta tudo e roda o tempo
 vida/evolucao.py    algoritmo genético (treino evolutivo)
 vida/tela.py        mapa preto no terminal (provisório até a parte gráfica)

@@ -9,7 +9,7 @@ Nenhuma regra do tipo "se fome < x então comer" existe: tudo sai dos pesos.
 """
 import numpy as np
 from .config import (N_ENTRADAS, N_OCULTOS, N_SAIDAS, N_ACOES, N_ITENS, N_RECEITAS,
-                     N_ENT_AVAL, N_OC_AVAL, TRACOS)
+                     N_ENT_AVAL, N_OC_AVAL, TRACOS, ACOES, ITENS, LISTA_RECEITAS)
 
 H = N_OCULTOS
 SL_ACOES = slice(0, N_ACOES)
@@ -92,17 +92,21 @@ class Cerebro:
         self.lr, self.lr_v, self.gama = 0.01, 0.02, 0.95
         self.memoria = None                    # (h, ação, probabilidades, V)
         self.recompensa = 0.0
+        self.ultimo_delta = None               # erro de previsão: base da tristeza/alegria
 
     def pensar(self, x):
         self.h = np.tanh(self.Wi @ x + self.Wr @ self.h + self.bh)
         self.o = self.Wo @ self.h + self.bo
+        self.ultimo_delta = None
         if self.aprender and self.memoria is not None:
             self._aprender(self.o[IV])
         return self.o
 
     def _aprender(self, v_agora):
         h, a, p, v_antes = self.memoria
-        delta = float(np.clip(self.recompensa + self.gama * v_agora - v_antes, -1, 1))
+        bruto = float(self.recompensa + self.gama * v_agora - v_antes)
+        self.ultimo_delta = bruto              # sem limite: choques grandes são sentidos inteiros
+        delta = float(np.clip(bruto, -1, 1))
         g = -p
         g[a] += 1
         self.Wo[SL_ACOES] += self.lr * delta * np.outer(g, h)
@@ -110,6 +114,16 @@ class Cerebro:
         self.Wo[IV] += self.lr_v * delta * h
         self.bo[IV] += self.lr_v * delta
         self.memoria = None
+
+    def revisar(self, episodios, lr=0.004):
+        """Refletir: revisar memórias e reaprender com elas (sem viver de novo)."""
+        base = np.mean([e[3] for e in episodios])
+        for h, a, p, r, _ in episodios:
+            g = -p.copy()
+            g[a] += 1
+            adv = float(np.clip(r - base, -1, 1))
+            self.Wo[SL_ACOES] += lr * adv * np.outer(g, h)
+            self.bo[SL_ACOES] += lr * adv * g
 
     def escolher(self, mascara, temperatura, rng):
         p = softmax_mascarado(self.o[SL_ACOES], mascara, temperatura)
@@ -130,3 +144,60 @@ class Cerebro:
     def avaliar(self, v):
         z = np.tanh(self.E1 @ v + self.e1)
         return 1 / (1 + np.exp(-(self.E2 @ z + self.e2[0])))
+
+
+# ===================== migração de cérebros entre versões =====================
+# Quando o mundo ganha novas percepções/ações, os cérebros já evoluídos NÃO são jogados fora:
+# os pesos antigos são transplantados e as partes novas nascem fracas, para a evolução moldar.
+
+def layout_atual():
+    return {"n_entradas": N_ENTRADAS, "acoes": list(ACOES), "itens": list(ITENS),
+            "receitas": ["+".join(k) for k, _ in LISTA_RECEITAS], "n_ent_aval": N_ENT_AVAL}
+
+
+LAYOUT_V1 = {"n_entradas": 54, "acoes": ACOES[:20], "itens": ITENS[:12],
+             "receitas": ["+".join(k) for k, _ in LISTA_RECEITAS[:7]], "n_ent_aval": 12}
+
+
+def _linhas_saida(lay):
+    """Nome de cada linha da camada de saída para um layout."""
+    nomes = [("acao", a) for a in lay["acoes"]]
+    nomes += [("dar", i) for i in lay["itens"]] + [("querer", i) for i in lay["itens"]]
+    nomes += [("receita", r) for r in lay["receitas"]]
+    nomes += [("pessoa", 0), ("pessoa", 1), ("pessoa", 2), ("valor", 0)]
+    return nomes
+
+
+def migrar(genoma, lay_antigo, rng):
+    novo = layout_atual()
+    if lay_antigo == novo:
+        return genoma
+    ni_v = lay_antigo["n_entradas"]
+    formas_v = {"Wi": (H, ni_v), "Wr": (H, H), "bh": (H,),
+                "Wo": (len(_linhas_saida(lay_antigo)), H), "bo": (len(_linhas_saida(lay_antigo)),),
+                "E1": (N_OC_AVAL, lay_antigo["n_ent_aval"]), "e1": (N_OC_AVAL,), "E2": (N_OC_AVAL,), "e2": (1,)}
+    velho, i = {}, 0
+    for nome, _ in FORMAS:
+        n = int(np.prod(formas_v[nome]))
+        velho[nome] = genoma.vetor[i:i + n].reshape(formas_v[nome])
+        i += n
+    p = {k: v.copy() for k, v in Genoma.aleatorio(rng).partes().items()}
+    p["Wi"][:] = 0
+    p["Wi"][:, :ni_v] = velho["Wi"]                       # entradas novas começam desligadas
+    p["Wr"], p["bh"] = velho["Wr"], velho["bh"]
+    p["Wo"] *= 0.3                                         # saídas novas: fracas e aleatórias
+    p["bo"][:] = 0
+    lin_v = {n: k for k, n in enumerate(_linhas_saida(lay_antigo))}
+    media_bias = float(velho["bo"][:len(lay_antigo["acoes"])].mean())
+    for k, n in enumerate(_linhas_saida(novo)):
+        if n in lin_v:
+            p["Wo"][k] = velho["Wo"][lin_v[n]]
+            p["bo"][k] = velho["bo"][lin_v[n]]
+        elif n[0] == "acao":
+            p["bo"][k] = media_bias
+    ne = min(N_ENT_AVAL, lay_antigo["n_ent_aval"])
+    p["E1"][:] = 0
+    p["E1"][:, :ne] = velho["E1"][:, :ne]
+    p["e1"], p["E2"], p["e2"] = velho["e1"], velho["E2"], velho["e2"]
+    vetor = np.concatenate([p[nome].ravel() for nome, _ in FORMAS])
+    return Genoma(vetor, genoma.tracos)

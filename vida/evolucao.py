@@ -11,7 +11,8 @@ from collections import Counter
 from multiprocessing import Pool
 import numpy as np
 
-from .cerebro import Genoma, TAMANHO
+import json
+from .cerebro import Genoma, TAMANHO, layout_atual, migrar, LAYOUT_V1
 from .simulacao import Simulacao
 
 ARQ = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dados", "cerebros.npz")
@@ -34,6 +35,7 @@ def salvar(populacao, aptidoes, geracao, caminho=ARQ):
         tracos=np.array([populacao[i].tracos for i in ordem]),
         aptidoes=np.array(aptidoes)[ordem],
         geracao=geracao,
+        layout=json.dumps(layout_atual()),
     )
 
 
@@ -41,7 +43,9 @@ def carregar(caminho=ARQ):
     if not os.path.exists(caminho):
         return None
     d = np.load(caminho)
-    pop = [Genoma(v, t) for v, t in zip(d["vetores"], d["tracos"])]
+    lay = json.loads(str(d["layout"])) if "layout" in d.files else LAYOUT_V1
+    rng = np.random.default_rng(123)
+    pop = [migrar(Genoma(v, t), lay, rng) for v, t in zip(d["vetores"], d["tracos"])]
     return pop, d["aptidoes"], int(d["geracao"])
 
 
@@ -84,7 +88,8 @@ def treinar(geracoes=40, populacao=32, ticks=2400, rodadas=2, semente=0,
             mostrar(f"Geração {g + 1:3d} | melhor {apt.max():.3f} média {apt.mean():.3f} | por mundo: "
                     f"mortes {m('morte'):.1f} casas {m('casa'):.1f} casamentos {m('casamento'):.1f} "
                     f"divórcios {m('divorcio'):.1f} descobertas {m('descoberta'):.1f} trocas {m('troca'):.1f} "
-                    f"roubos {m('roubo'):.1f} | {time.time() - t0:.1f}s")
+                    f"roubos {m('roubo'):.1f} | tristezas {m('tristeza'):.1f} perguntas {m('pergunta'):.1f} "
+                    f"livros lidos {m('livro_lido'):.1f} escritos {m('escreveu'):.1f} | {time.time() - t0:.1f}s")
             salvar(pop, apt, g + 1)
 
             # ---- seleção natural ----

@@ -1,6 +1,7 @@
 """O mundo: um mapa de recursos que se regeneram. Nenhuma inteligência aqui."""
 import numpy as np
 from .config import LARGURA, ALTURA, DURACAO_DIA, INICIO_NOITE
+from .livros import livros_dos_antigos
 
 VAZIO, AGUA, ARVORE, ROCHA, ARBUSTO, OURO = range(6)
 NOME_TIPO = ["vazio", "agua", "arvore", "rocha", "arbusto", "ouro"]
@@ -25,8 +26,10 @@ class Mundo:
         self.qtd = np.zeros((ALTURA, LARGURA), np.float32)
         self.casa_em = np.full((ALTURA, LARGURA), -1, np.int16)
         self.casas = []
+        self.livros = {}                     # (x, y) -> [Livro] largados no chão
         self.tick = 0
         self._gerar()
+        self._espalhar_livros()
 
     # ---------- geração procedural ----------
     def _blob(self, cx, cy, raio, tipo, densidade):
@@ -64,6 +67,21 @@ class Mundo:
                 self.tipo.ravel()[i] = OURO
         self.tipo[cy - 1:cy + 2, cx - 1:cx + 2] = VAZIO
         self.qtd = MAX_QTD[self.tipo].copy()
+
+    def _espalhar_livros(self):
+        ouro = [(OURO, int(x), int(y)) for y, x in zip(*np.nonzero(self.tipo == OURO))]
+        for livro in livros_dos_antigos(ouro):
+            while True:
+                x, y = self._ponto(3)
+                if self.tipo[y, x] == VAZIO and (x, y) not in self.livros:
+                    self.livros[(x, y)] = [livro]
+                    break
+
+    def largar_livro(self, x, y, livro):
+        self.livros.setdefault((x, y), []).append(livro)
+
+    def pegar_livros(self, x, y):
+        return self.livros.pop((x, y), [])
 
     # ---------- tempo ----------
     @property

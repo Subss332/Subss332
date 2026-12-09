@@ -12,6 +12,8 @@ from .config import (ALTURA, LARGURA, RAIO_VISAO, CAPACIDADE, ITENS, IDX, N_ITEN
                      MATERIAL_CASA, NECESSIDADES, DECAIMENTO, TRACOS, ACOES, A, N_ACOES,
                      ACOES_SOCIAIS, FALAS, N_ENTRADAS, N_ENT_AVAL)
 from .cerebro import Cerebro, SL_DAR, SL_QUERER, SL_RECEITA, SL_PESSOA
+from .mente import Mente, RESPONDE, EXISTENCIAIS, clip01
+from .livros import N_IDEIAS, Livro
 from . import mundo as M
 
 TIPOS_RECURSO = [M.AGUA, M.ARVORE, M.ROCHA, M.ARBUSTO, M.OURO]
@@ -64,6 +66,12 @@ class Ser:
         self.bonus = 0.0
         self.pensamento = ""
         self.cont = Counter()
+        self.livros = []                      # livros que carrega
+        self.leitura = {}                     # livro -> páginas lidas
+        self.lidos = set()
+        self.livros_vistos = set()            # onde ele viu livros no chão
+        self.escrevendo = None                # páginas já escritas do livro atual
+        self.mente = Mente(self)
         self.ver()
 
     # ================= percepção =================
@@ -76,6 +84,12 @@ class Ser:
         self.mem_tipo[y0:y1, x0:x1] = m.tipo[y0:y1, x0:x1]
         self.mem_qtd[y0:y1, x0:x1] = m.qtd[y0:y1, x0:x1]
         self._prox_cache = {}
+        for (bx, by) in list(self.livros_vistos):
+            if x0 <= bx < x1 and y0 <= by < y1 and (bx, by) not in m.livros:
+                self.livros_vistos.discard((bx, by))
+        for (bx, by) in m.livros:
+            if x0 <= bx < x1 and y0 <= by < y1:
+                self.livros_vistos.add((bx, by))
         if novos:
             self.bonus += 0.003 * self.tracos["curiosidade"] * novos
 
@@ -109,7 +123,7 @@ class Ser:
         x = np.zeros(N_ENTRADAS)
         x[0:5] = self.nec
         x[5] = self.saude
-        x[6:18] = np.log1p(self.inv) / LOG_CAP
+        x[6:18] = np.log1p(self.inv[:12]) / LOG_CAP
         i = 18
         for t in TIPOS_RECURSO:
             p = self.mais_proximo(t)
@@ -143,7 +157,27 @@ class Ser:
         x[47] = np.tanh(self.cerebro.recompensa)
         x[48] = 1.0 if self.sexo == "M" else 0.0
         x[49:54] = self.tracos_vet           # ele "sabe" quem é
+        mt = self.mente                       # o que ele sente por dentro
+        x[54], x[55], x[56], x[57] = mt.tristeza, mt.alegria, mt.inquietacao, mt.sentido
+        if o is not None:
+            x[58] = o.mente.tristeza          # dá pra ver quando o outro está triste
+        x[59] = len(mt.ideias) / N_IDEIAS
+        x[60] = float(self._livro_para_ler() is not None)
+        lv = self._livro_mais_proximo()
+        x[61] = 1 / (1 + lv[0]) if lv else 0.0
+        x[62] = np.log1p(self.inv[IDX["papel"]]) / LOG_CAP
         return x
+
+    def _livro_para_ler(self):
+        for lv in self.livros:
+            if lv not in self.lidos:
+                return lv
+        return None
+
+    def _livro_mais_proximo(self):
+        if not self.livros_vistos:
+            return None
+        return min((cheb(self.x, self.y, bx, by), bx, by) for bx, by in self.livros_vistos)
 
     # ================= valores (o que cada coisa significa pra ELE agora) =================
     def valor_item(self, i):
@@ -160,6 +194,8 @@ class Ser:
             base = 0.3 + 0.4 * (1 - self.nec[CONFORTO])
         elif n == "roupa":
             base = 0.1 if self.inv[i] else 0.8 * (1 - self.nec[CONFORTO]) + 0.2
+        elif n == "papel":
+            base = 0.2 + 0.4 * t["curiosidade"]
         else:
             base = 0.05 if self.inv[i] else 0.6
         return base * np.sqrt(VALOR_ITEM[n]) / (1 + 0.3 * self.inv[i])
@@ -183,7 +219,12 @@ class Ser:
         amigos = [s.bem * max(self.rel[s.id][0], 0) for s in self.sim.seres if s is not self and s.vivo]
         if amigos:
             bonus += 0.06 * t["empatia"] * float(np.mean(amigos))
-        return (0.85 * base + bonus) * (0.5 + 0.5 * self.saude)
+        mt = self.mente
+        bonus += 0.08 * mt.sentido + 0.05 * mt.alegria
+        if self.conjuge is not None and "amor" in mt.ideias:
+            bonus += 0.05 * (0.5 + 0.5 * self.rel[self.conjuge][0])
+        dor = (1 - 0.35 * mt.tristeza) * (1 - 0.08 * mt.inquietacao)
+        return (0.85 * base + bonus) * dor * (0.5 + 0.5 * self.saude)
 
     # ================= decisão =================
     def escolher_alvo(self, pesos):
@@ -228,18 +269,24 @@ class Ser:
         m[A["propor_casamento"]] = tem and self.conjuge is None and o.conjuge is None
         m[A["ensinar"]] = tem and len(self.receitas - o.receitas) > 0
         m[A["roubar"]] = tem and o.inv.sum() > 0
+        m[A["ler"]] = self._livro_para_ler() is not None
+        tem_o_que_dizer = bool(self.receitas or self.mente.ideias or self.mente.respostas or self.mente.crencas)
+        m[A["escrever"]] = self.escrevendo is not None or (self.inv[IDX["papel"]] > 0 and tem_o_que_dizer)
+        m[A["desabafar"]] = tem
+        m[A["dar_livro"]] = tem and len(self.livros) > 0
         return m
 
     def agir(self):
         o = self.cerebro.pensar(self.perceber())
+        self.mente.sentir(self.cerebro.ultimo_delta)     # o quanto a vida surpreendeu (pra pior ou melhor)
         self.alvo_social = self.escolher_alvo(o[SL_PESSOA])
         if self.nec[ENERGIA] < 0.02:            # desmaio de cansaço: o corpo obriga a dormir
             a = A["dormir"]
             self.cerebro.memoria = None
         else:
             a = self.cerebro.escolher(self.mascara(), self.temperatura, self.rng)
+        decisao = self.cerebro.memoria
         bem_ant = self.bem
-        self.bonus = 0.0
         nome = ACOES[a]
         self.sucesso = bool(self.executar(nome))
         self.ultima_acao = nome
@@ -247,7 +294,14 @@ class Ser:
         self.passivo()
         self.ver()
         self.bem = self.calcular_bem()
-        self.cerebro.recompensa = 5 * (self.bem - bem_ant) + 0.1 * (self.bem - 0.6) + self.bonus
+        r = 5 * (self.bem - bem_ant) + 0.1 * (self.bem - 0.6) + self.bonus
+        self.cerebro.recompensa = r
+        self.bonus = 0.0                        # (zera depois: o que os outros me fazem também conta)
+        if decisao is not None:
+            alvo = self.alvo_social.id if (nome in ACOES_SOCIAIS and self.alvo_social) else None
+            self.mente.registrar(decisao[0], decisao[1], decisao[2], r, alvo)
+        if self.rng.random() < 0.003 * (1 + 3 * self.mente.tristeza):
+            self.mente.ruminar()                # pensamentos que vêm sozinhos
         self.soma_bem += self.bem
         self.ticks_vivo += 1
         self._pensamento(nome)
@@ -344,13 +398,19 @@ class Ser:
         return True
 
     # ================= ações =================
+    TRABALHO = {"obter_madeira", "obter_pedra", "obter_comida", "construir", "fabricar", "escrever"}
+
     def executar(self, nome):
         a = A[nome]
         if a in ACAO_RECURSO:
-            return self.obter(ACAO_RECURSO[a])
-        if nome in ACOES_SOCIAIS:
-            return self._social(nome)
-        return getattr(self, "acao_" + nome)()
+            ok = self.obter(ACAO_RECURSO[a])
+        elif nome in ACOES_SOCIAIS:
+            ok = self._social(nome)
+        else:
+            ok = getattr(self, "acao_" + nome)()
+        if ok and nome in self.TRABALHO and "trabalho" in self.mente.ideias:
+            self.mente.sentido = clip01(self.mente.sentido + 0.003)
+        return ok
 
     def acao_explorar(self):
         return self.explorar()
@@ -462,6 +522,117 @@ class Ser:
         self.sim.divorcio(self, outro)
         return True
 
+    # ---------- mente ----------
+    def acao_refletir(self):
+        self.mente.refletir()
+        return True
+
+    def acao_chorar(self):
+        mt = self.mente
+        mt.consolar(0.04)                     # chorar alivia um pouco
+        self.nec[ENERGIA] -= 0.005
+        tick = self.sim.mundo.tick
+        if tick - mt.ultimo_choro > 40:
+            perto = [s.nome for s in self.sim.seres if s is not self and s.vivo
+                     and cheb(self.x, self.y, s.x, s.y) <= 3]
+            txt = f"{self.nome} chorou" + (f" ({mt.causa})" if mt.causa and mt.tristeza > 0.2
+                                          else " sem saber direito por quê")
+            if perto:
+                txt += f" (visto por {', '.join(perto)})"
+            self.sim.evento("choro", txt)
+        mt.ultimo_choro = tick
+        return True
+
+    def acao_ler(self):
+        lv = self._livro_para_ler()
+        if lv is None:
+            return False
+        pag = self.leitura.get(lv, 0) + 1
+        self.leitura[lv] = pag
+        self.nec[ENERGIA] -= 0.001
+        if pag == 1:
+            self.sim.evento("leitura", f"{self.nome} começou a ler {lv}")
+        if pag >= lv.paginas:
+            self.lidos.add(lv)
+            self._absorver(lv)
+        return True
+
+    def _absorver(self, lv):
+        mt = self.mente
+        self.sim.evento("livro_lido", f"{self.nome} terminou de ler {lv}")
+        self.bonus += 0.1 + 0.3 * self.tracos["curiosidade"]
+        mt.sentido = clip01(mt.sentido + 0.05)
+        for k in sorted(lv.receitas - self.receitas):
+            self.receitas.add(k)
+            mt.pensar_alto(f"Aprendi a fazer {LISTA_RECEITAS[k][1]} lendo '{lv.titulo}'.", "leitura")
+        if lv.locais:
+            for tipo, x, y in lv.locais:
+                self.mem_tipo[y, x] = tipo
+                self.mem_qtd[y, x] = max(1.0, self.mem_qtd[y, x])
+            self._prox_cache = {}
+            mt.pensar_alto(f"O livro '{lv.titulo}' me mostrou lugares que eu nunca vi.", "leitura")
+        for ideia in sorted(lv.ideias):
+            mt.aprender_ideia(ideia, f"Li em '{lv.titulo}'")
+        for chave, txt in lv.respostas.items():
+            if chave in mt.perguntas:
+                mt.resolver(chave, f"{lv.autor} escreveu: \"{txt}\" ...e eu concordo.")
+        if lv.autor == "os Antigos":
+            mt.gatilhos.add("origem")
+            mt.ruminar()
+        else:
+            autor = next((s for s in self.sim.seres if s.nome == lv.autor and s is not self), None)
+            if autor is not None:
+                self._afinidade(self, autor, 0.05)   # sentir-se entendido por quem escreveu
+
+    def acao_buscar_livro(self):
+        p = self._livro_mais_proximo()
+        if p is None:
+            self.explorar()
+            return False
+        d, bx, by = p
+        if d > 1:
+            self.mover_para(bx, by)
+            return True
+        achados = self.sim.mundo.pegar_livros(bx, by)
+        self.livros_vistos.discard((bx, by))
+        if not achados:
+            return False
+        self.livros.extend(achados)
+        for lv in achados:
+            self.sim.evento("livro", f"{self.nome} encontrou o livro {lv}")
+        return True
+
+    def acao_escrever(self):
+        mt = self.mente
+        if self.escrevendo is None:
+            if not self.inv[IDX["papel"]]:
+                return False
+            self.inv[IDX["papel"]] -= 1
+            self.escrevendo = 0
+        self.escrevendo += 1
+        self.nec[ENERGIA] -= 0.002
+        if self.escrevendo < 12:
+            return True
+        self.escrevendo = None
+        if "sentido" in mt.respostas:
+            titulo = f"O sentido da vida, segundo {self.nome}"
+        elif mt.ideias:
+            titulo = f"O que {self.nome} aprendeu"
+        elif mt.crencas:
+            titulo = f"Pensamentos de {self.nome}"
+        else:
+            titulo = f"Manual de {self.nome}"
+        ouro = np.argwhere((self.mem_tipo == M.OURO) & (self.mem_qtd > 0))[:6]
+        respostas = {k: v for k, v in mt.respostas.items() if k in EXISTENCIAIS}
+        lv = Livro(titulo, self.nome, 20, receitas=self.receitas, ideias=mt.ideias,
+                   locais=[(M.OURO, int(x), int(y)) for y, x in ouro], respostas=respostas)
+        self.livros.append(lv)
+        self.lidos.add(lv)
+        mt.sentido = clip01(mt.sentido + 0.2)
+        self.bonus += 0.3
+        self.sim.evento("escreveu", f"{self.nome} ESCREVEU o livro '{titulo}'")
+        return True
+
     # ---------- sociais ----------
     def _social(self, nome):
         o = self.alvo_social
@@ -478,6 +649,7 @@ class Ser:
 
     def soc_conversar(self, o):
         if not o.avaliar_proposta("conversa", self):          # o outro pode não querer papo
+            self.mente.lembrar(f"{o.nome} não querer conversar comigo")
             self._afinidade(self, o, -0.01)
             self.nec[SOCIAL] = max(0.0, self.nec[SOCIAL] - 0.02)
             self.sim.contar("conversa_recusada")
@@ -493,6 +665,47 @@ class Ser:
         if self.rel[o.id][0] > 0.3:
             self.rel[o.id][2] = min(1.0, self.rel[o.id][2] + 0.005)
         self.sim.contar("conversa")
+        return True
+
+    def soc_desabafar(self, o):
+        mt = self.mente
+        if not o.avaliar_proposta("conversa", self):
+            mt.lembrar(f"{o.nome} não querer me ouvir")
+            self._afinidade(self, o, -0.02)
+            return False
+        escuta = max(0.0, o.rel[self.id][0] + 0.3) * (0.5 + o.tracos["empatia"])
+        if "amizade" in o.mente.ideias or "amizade" in mt.ideias:
+            escuta *= 1.5
+        mt.consolar(0.12 * escuta)
+        for s in (self, o):
+            s.nec[SOCIAL] = min(1.0, s.nec[SOCIAL] + 0.1)
+        self._afinidade(o, self, 0.02)
+        self._afinidade(self, o, 0.03 * (1 + escuta))
+        chave = "triste" if "triste" in mt.perguntas else next(iter(mt.perguntas), None)
+        txt = f"{self.nome} desabafou com {o.nome}"
+        if chave:
+            txt += f': "{mt.perguntas[chave]}"'
+        self.sim.evento("desabafo", txt)
+        if chave:
+            ideias = RESPONDE.get(chave, set()) & o.mente.ideias
+            if ideias:
+                mt.aprender_ideia(sorted(ideias)[0], f"{o.nome} me disse")
+            elif chave in o.mente.respostas and self.rng.random() < 0.5:
+                mt.resolver(chave, f'{o.nome} me disse: "{o.mente.respostas[chave]}"')
+            elif (chave in EXISTENCIAIS and chave not in o.mente.perguntas
+                  and chave not in o.mente.respostas and o.rng.random() < 0.3):
+                o.mente.perguntar(chave, mt.perguntas[chave])     # a dúvida contagia
+        return True
+
+    def soc_dar_livro(self, o):
+        if not self.livros:
+            return False
+        lidos = [lv for lv in self.livros if lv in self.lidos]
+        lv = lidos[0] if lidos else self.livros[0]
+        self.livros.remove(lv)
+        o.livros.append(lv)
+        self._afinidade(o, self, 0.06)
+        self.sim.evento("presente", f"{self.nome} deu o livro {lv} para {o.nome}")
         return True
 
     def soc_presentear(self, o):
@@ -539,6 +752,7 @@ class Ser:
             self.sim.evento("troca", f"{self.nome} {verbo}: deu {ITENS[dou]} a {o.nome} por {ITENS[quero]}")
             return True
         self._afinidade(self, o, -0.01)
+        self.mente.lembrar(f"{o.nome} recusar minha troca")
         self.sim.contar("troca_recusada")
         return False
 
@@ -547,7 +761,11 @@ class Ser:
             return False
         if o.avaliar_proposta("casamento", self):
             self.sim.casamento(self, o)
+            self.mente.resultado_amor(o.id, True)
+            o.mente.resultado_amor(self.id, True)
             return True
+        self.mente.lembrar(f"{o.nome} recusar meu pedido de casamento")
+        self.mente.resultado_amor(o.id, False)
         self._afinidade(self, o, -0.03)
         self.nec[SOCIAL] = max(0.0, self.nec[SOCIAL] - 0.05)
         self.sim.evento("recusa", f"{o.nome} recusou o pedido de casamento de {self.nome}")
@@ -582,6 +800,7 @@ class Ser:
             if not self._pegar(ITENS[i]):
                 return False
             o.inv[i] -= 1
+            o.mente.lembrar(f"{self.nome} me roubar")
             self._afinidade(o, self, -0.35)
             o.rel[self.id][1] = max(0.0, o.rel[self.id][1] - 0.4)
             self.sim.evento("roubo", f"{self.nome} roubou {ITENS[i]} de {o.nome}{visto}")
@@ -615,4 +834,5 @@ class Ser:
             self.saude += 0.003
         if self.nec[ENERGIA] <= 0:
             self.saude -= 0.003
+        self.nec[ENERGIA] = max(0.0, self.nec[ENERGIA] - 0.0015 * self.mente.tristeza)  # tristeza pesa no corpo
         self.saude = float(np.clip(self.saude, 0, 1))

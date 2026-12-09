@@ -58,6 +58,8 @@ class Simulacao:
 
     def divorcio(self, quem, outro):
         quem.conjuge = outro.conjuge = None
+        quem.mente.lembrar(f"a separação de {outro.nome}")
+        outro.mente.lembrar(f"{quem.nome} ter me deixado")
         for x, y in ((quem, outro), (outro, quem)):
             x.rel[y.id][0] = max(-1.0, x.rel[y.id][0] - 0.2)
         for x in (quem, outro):            # separação dói nos dois
@@ -66,7 +68,15 @@ class Simulacao:
         self.evento("divorcio", f"{quem.nome} se DIVORCIOU de {outro.nome}")
 
     def colapso(self, s):
+        from .config import RAIO_VISAO
+        for o in self.seres:                       # quem viu, nunca mais esquece
+            if o is not s and o.vivo and max(abs(o.x - s.x), abs(o.y - s.y)) <= RAIO_VISAO:
+                o.mente.gatilhos.add("finitude")
+                o.mente.lembrar(f"ver {s.nome} {'morrer' if not self.modo_vida else 'desmaiar'}")
         if not self.modo_vida:
+            for lv in s.livros:                    # os livros ficam no chão para os outros
+                self.mundo.largar_livro(s.x, s.y, lv)
+            s.livros = []
             s.vivo = False
             if s.conjuge is not None:
                 self.seres[s.conjuge].conjuge = None
@@ -82,6 +92,8 @@ class Simulacao:
         s.nec[:] = np.maximum(s.nec, 0.5)
         s.saude = 0.5
         s.cerebro.recompensa -= 2.0
+        s.mente.lembrar("ter desmaiado")
+        s.mente.gatilhos.add("finitude")
         self.evento("desmaio", f"{s.nome} DESMAIOU e perdeu metade das coisas")
 
     # ---------- resultado ----------

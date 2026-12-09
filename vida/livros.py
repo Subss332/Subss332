@@ -1,0 +1,65 @@
+"""Livros e ideias.
+
+Livros guardam conhecimento: técnicas (receitas), mapas (onde ficam as coisas),
+ideias (filosofia) e as conclusões de quem escreveu. Ler é uma ESCOLHA:
+ninguém é obrigado a pegar um livro, e ninguém sabe o que tem dentro antes de ler.
+
+Os livros iniciais foram deixados pelos "Antigos". Ninguém no mundo sabe quem eles foram.
+"""
+from .config import LISTA_RECEITAS
+
+# Cada ideia muda um pouco o funcionamento da mente de quem a aprende.
+IDEIAS = {
+    "impermanencia": "Toda tristeza é como a noite: parece eterna, mas o dia sempre volta.",
+    "trabalho": "O sentido não se encontra, se constrói com as próprias mãos.",
+    "amizade": "Uma dor dividida pesa a metade.",
+    "finitude": "Porque tudo acaba, cada dia importa.",
+    "amor": "Amar é escolher o outro todos os dias.",
+    "questionar": "Quem pergunta já começou a responder.",
+    "liberdade": "Somos livres, mas a liberdade pesa: cada escolha é nossa.",
+}
+EFEITO_IDEIA = {
+    "impermanencia": "a tristeza passa mais rápido",
+    "trabalho": "trabalhar dá sentido",
+    "amizade": "desabafar e conversar consolam mais",
+    "finitude": "as alegrias ficam mais intensas",
+    "amor": "o casamento pesa mais na felicidade",
+    "questionar": "reflete melhor e chega a conclusões próprias",
+    "liberdade": "escolhe com mais calma (menos impulsivo)",
+}
+N_IDEIAS = len(IDEIAS)
+
+
+def _receita(produto):
+    return next(i for i, (_, p) in enumerate(LISTA_RECEITAS) if p == produto)
+
+
+class Livro:
+    def __init__(self, titulo, autor, paginas, receitas=(), ideias=(), locais=(), respostas=None):
+        self.titulo = titulo
+        self.autor = autor                    # "os Antigos" ou o nome de um ser
+        self.paginas = paginas                # ticks de leitura
+        self.receitas = set(receitas)
+        self.ideias = set(ideias)
+        self.locais = list(locais)            # [(tipo, x, y)]
+        self.respostas = dict(respostas or {})  # conclusões do autor: chave da pergunta -> texto
+
+    def __repr__(self):
+        return f"'{self.titulo}' ({self.autor})"
+
+
+def livros_dos_antigos(locais_ouro):
+    A = "os Antigos"
+    return [
+        Livro("Sobre a madeira e a pedra", A, 25, receitas=[_receita("tabua"), _receita("machado"), _receita("picareta")]),
+        Livro("O pão do viajante", A, 20, receitas=[_receita("refeicao"), _receita("cesta")]),
+        Livro("Fios", A, 20, receitas=[_receita("roupa"), _receita("papel")]),
+        Livro("Onde a terra brilha", A, 15, receitas=[_receita("joia")], locais=locais_ouro),
+        Livro("Tudo passa", A, 30, ideias=["impermanencia"]),
+        Livro("As mãos que constroem", A, 30, ideias=["trabalho"]),
+        Livro("Cartas a um amigo", A, 30, ideias=["amizade"]),
+        Livro("Sobre o fim das coisas", A, 35, ideias=["finitude"]),
+        Livro("Dois caminhos, uma casa", A, 30, ideias=["amor"]),
+        Livro("Pergunte sempre", A, 25, ideias=["questionar"]),
+        Livro("Sobre a escolha", A, 35, ideias=["liberdade"]),
+    ]

@@ -20,6 +20,31 @@ from vida.config import DURACAO_DIA, NOMES
 PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados")
 MUNDO_SALVO = os.path.join(PASTA, "mundo.pkl")
 CRONICA = os.path.join(PASTA, "cronica.txt")
+DIARIOS = os.path.join(PASTA, "diarios.txt")
+
+
+def escrever_diarios(sim, caminho):
+    """O mundo interior de cada um: o que sentiu, perguntou, concluiu e leu."""
+    from vida.livros import IDEIAS
+    with open(caminho, "w", encoding="utf-8") as f:
+        for s in sim.seres:
+            mt = s.mente
+            pers = ", ".join(f"{k} {v:.1f}" for k, v in s.tracos.items())
+            f.write(f"=================== DIÁRIO DE {s.nome.upper()} ({s.sexo}) ===================\n")
+            f.write(f"Personalidade: {pers}\n")
+            f.write(f"Agora: tristeza {mt.tristeza:.2f} | alegria {mt.alegria:.2f} | sentido {mt.sentido:.2f}\n")
+            f.write(f"Livros lidos: {', '.join(lv.titulo for lv in s.lidos) or 'nenhum'}\n")
+            f.write(f"Ideias: {', '.join(mt.ideias) or 'nenhuma'}\n")
+            if mt.perguntas:
+                f.write("Ainda se pergunta:\n" + "".join(f"  ? {p}\n" for p in mt.perguntas.values()))
+            if mt.respostas:
+                f.write("Conclusões:\n" + "".join(f"  - {r}\n" for r in mt.respostas.values()))
+            if mt.crencas:
+                f.write("Crenças:\n" + "".join(f"  - {c}\n" for c in mt.crencas.values()))
+            f.write("Pensamentos, em ordem:\n")
+            for d, h, txt in mt.diario:
+                f.write(f"  dia {d:3d} hora {h:3d}  {txt}\n")
+            f.write("\n")
 
 
 def escolher_genomas(rng):
@@ -73,7 +98,10 @@ def cmd_viver(args):
             f.write(f"dia {d:3d} hora {h:3d}  [{tipo}]  {txt}\n")
     if args.ver or sim.mundo.hora != 0:
         print("\n" + sim.resumo())
-    print(f"\nMundo salvo em {MUNDO_SALVO} (use --continuar). Crônica completa em {CRONICA}")
+    escrever_diarios(sim, DIARIOS)
+    print(f"\nMundo salvo em {MUNDO_SALVO} (use --continuar).")
+    print(f"Crônica completa em {CRONICA}")
+    print(f"Diários (o mundo interior de cada um) em {DIARIOS}")
 
 
 def main():

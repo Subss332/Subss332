@@ -12,7 +12,7 @@ CAPACIDADE = 30            # itens que cada ser consegue carregar
 
 # ---------------- Itens ----------------
 ITENS = ["comida", "madeira", "pedra", "ouro", "fibra",
-         "tabua", "machado", "picareta", "cesta", "roupa", "joia", "refeicao"]
+         "tabua", "machado", "picareta", "cesta", "roupa", "joia", "refeicao", "papel"]
 IDX = {n: i for i, n in enumerate(ITENS)}
 N_ITENS = len(ITENS)
 
@@ -26,12 +26,13 @@ RECEITAS = {
     ("fibra", "fibra"): "roupa",
     ("ouro", "ouro"): "joia",
     ("comida", "madeira"): "refeicao",
+    ("fibra", "tabua"): "papel",          # papel serve para escrever livros
 }
 LISTA_RECEITAS = list(RECEITAS.items())      # [((a, b), produto), ...]
 N_RECEITAS = len(LISTA_RECEITAS)
 
 VALOR_ITEM = {"comida": 1, "madeira": 1, "pedra": 1, "ouro": 3, "fibra": 1, "tabua": 2,
-              "machado": 4, "picareta": 4, "cesta": 3, "roupa": 3, "joia": 8, "refeicao": 2}
+              "machado": 4, "picareta": 4, "cesta": 3, "roupa": 3, "joia": 8, "refeicao": 2, "papel": 2}
 VALOR_CASA = 20
 CASA_CUSTO = 12                                   # pontos de obra para terminar
 MATERIAL_CASA = [("tabua", 3), ("pedra", 2), ("madeira", 1)]
@@ -49,10 +50,13 @@ ACOES = [
     "ir_casa", "comer", "dormir", "construir", "experimentar", "fabricar",
     "conversar", "presentear", "propor_troca", "propor_casamento", "divorciar",
     "ensinar", "roubar", "descansar",
+    # mente
+    "refletir", "ler", "buscar_livro", "escrever", "desabafar", "dar_livro", "chorar",
 ]
 A = {n: i for i, n in enumerate(ACOES)}
 N_ACOES = len(ACOES)
-ACOES_SOCIAIS = {"conversar", "presentear", "propor_troca", "propor_casamento", "ensinar", "roubar"}
+ACOES_SOCIAIS = {"conversar", "presentear", "propor_troca", "propor_casamento", "ensinar", "roubar",
+                 "desabafar", "dar_livro"}
 
 FALAS = {
     "explorar": "vou explorar lugares que não conheço",
@@ -75,13 +79,20 @@ FALAS = {
     "ensinar": "quero ensinar o que sei",
     "roubar": "vou pegar algo escondido",
     "descansar": "vou ficar parado um pouco",
+    "refletir": "vou pensar um pouco na vida",
+    "ler": "vou ler",
+    "buscar_livro": "vou atrás daquele livro",
+    "escrever": "vou escrever o que eu sei",
+    "desabafar": "preciso desabafar",
+    "dar_livro": "quero emprestar um livro",
+    "chorar": "estou chorando",
 }
 
 # ---------------- Os 4 seres ----------------
 NOMES = [("Caio", "M"), ("Davi", "M"), ("Lia", "F"), ("Maya", "F")]
 
 # ---------------- Cérebro ----------------
-N_ENTRADAS = 54                 # 49 sinais do corpo/mundo + 5 traços de personalidade
+N_ENTRADAS = 63                 # 49 corpo/mundo + 5 personalidade + 9 mente (tristeza, livros...)
 N_OCULTOS = 24
 N_SAIDAS = N_ACOES + N_ITENS * 2 + N_RECEITAS + 3 + 1   # ações | dar | querer | receita | pessoa | valor
 N_ENT_AVAL = 12

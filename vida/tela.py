@@ -12,7 +12,7 @@ FUNDO = ESC + "40m"
 COR_SER = [ESC + "1;96m", ESC + "1;94m", ESC + "1;95m", ESC + "1;91m"]
 ABREV = {"comida": "com", "madeira": "mad", "pedra": "ped", "ouro": "our", "fibra": "fib",
          "tabua": "tab", "machado": "mach", "picareta": "pic", "cesta": "ces",
-         "roupa": "rou", "joia": "joi", "refeicao": "ref"}
+         "roupa": "rou", "joia": "joi", "refeicao": "ref", "papel": "pap"}
 
 
 def preparar_terminal():
@@ -34,6 +34,8 @@ def _simbolo(m, x, y, mostrar_terreno):
     if ci >= 0:
         c = m.casas[ci]
         return (ESC + "33m" + "H") if c.completa else (ESC + "90m" + "h")
+    if (x, y) in m.livros:
+        return ESC + "1;97m" + "B"
     if not mostrar_terreno:
         return " "
     t, q = m.tipo[y, x], m.qtd[y, x]
@@ -80,11 +82,17 @@ def desenhar(sim, mostrar_terreno=True):
         afe = " ".join(f"{sim.seres[j].nome[0]}{r[0]:+.1f}" for j, r in s.rel.items())
         pers = " ".join(f"{k[:3]}{v:.1f}" for k, v in s.tracos.items())
         painel.append(f"  afinidade: {afe}   [{pers}]")
-        painel.append(f"  {ESC}3m\"{s.pensamento[:60]}\"{RESET}")
-        painel.append("")
+        mt = s.mente
+        duvida = next(iter(mt.perguntas.values()), "")
+        painel.append(f"  {ESC}36mtristeza {_barra(mt.tristeza)} alegria {_barra(mt.alegria)} sentido {_barra(mt.sentido)}"
+                      f"  livros {len(s.lidos)}{RESET}")
+        painel.append(f"  {ESC}3m\"{s.pensamento[:62]}\"{RESET}")
+        if duvida:
+            painel.append(f"  {ESC}3;35m? {duvida[:64]}{RESET}")
     painel.append(f"{ESC}1mAcontecimentos{RESET}")
-    for d, h, _, txt in sim.eventos[-(ALTURA - len(painel) - 1):]:
-        painel.append(f"  d{d} h{h:3d}  {txt}"[:70])
+    n = max(4, ALTURA + 6 - len(painel))
+    for d, h, _, txt in sim.eventos[-n:]:
+        painel.append(f"  d{d} h{h:3d}  {txt}"[:90])
 
     saida = [ESC + "H"]
     for i in range(max(len(linhas), len(painel) + 1)):
@@ -94,5 +102,6 @@ def desenhar(sim, mostrar_terreno=True):
             saida.append(esq + RESET + "\n")
         else:
             saida.append(esq + RESET + "  " + dir_ + ESC + "K\n")
+    saida.append(ESC + "J")                    # limpa sobras do quadro anterior
     sys.stdout.write("".join(saida))
     sys.stdout.flush()
