@@ -52,7 +52,9 @@ ACOES = [
     "ensinar", "roubar", "descansar",
     # mente
     "refletir", "ler", "buscar_livro", "escrever", "desabafar", "dar_livro", "chorar",
+    "orar",
 ]
+NOME_CRIADOR = "o Criador"          # troque pelo nome que quiser
 A = {n: i for i, n in enumerate(ACOES)}
 N_ACOES = len(ACOES)
 ACOES_SOCIAIS = {"conversar", "presentear", "propor_troca", "propor_casamento", "ensinar", "roubar",
@@ -86,6 +88,7 @@ FALAS = {
     "desabafar": "preciso desabafar",
     "dar_livro": "quero emprestar um livro",
     "chorar": "estou chorando",
+    "orar": "vou orar ao Criador",
 }
 
 # ---------------- Os 4 seres ----------------

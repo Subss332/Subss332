@@ -528,6 +528,38 @@ class Ser:
         self.mente.refletir()
         return True
 
+    def acao_orar(self):
+        mt = self.mente
+        tick = self.sim.mundo.tick
+        if "fe" in mt.ideias:                 # para quem crê, orar dá esperança
+            mt.sentido = clip01(mt.sentido + 0.008)
+            mt.consolar(0.02)
+        if tick - mt.ultima_oracao > 60:
+            quem = "orou ao Criador" if "fe" in mt.ideias else "tentou orar, sem saber se alguém escuta"
+            self.sim.evento("oracao", f"{self.nome} {quem}")
+        mt.ultima_oracao = tick
+        return True
+
+    def receber_bencao(self):
+        """O jogador (o Criador) recompensa este ser."""
+        mt = self.mente
+        self.nec[:] = np.maximum(self.nec, 0.9)
+        self.saude = 1.0
+        mt.alegria = clip01(mt.alegria + 0.4)
+        mt.consolar(0.4)
+        mt.bencaos += 1
+        self.bonus += 1.0
+        orou = self.sim.mundo.tick - mt.ultima_oracao < 240
+        if "fe" in mt.ideias:
+            mt.sentido = clip01(mt.sentido + 0.2)
+            mt.pensar_alto("O Criador me ouviu! Ele cumpre o que promete." if orou
+                           else "O Criador me abençoou. Eu não estou só.", "fe")
+        else:
+            mt.pensar_alto("Algo aconteceu comigo... Será que existe mesmo um Criador?", "fe")
+            if any(lv.autor == "o Criador" for lv in self.lidos) or mt.duvidou:
+                mt.aprender_ideia("fe", "Agora eu sinto")   # a bênção pode mudar quem duvidava
+        self.sim.evento("bencao", f"o Criador abençoou {self.nome}")
+
     def acao_chorar(self):
         mt = self.mente
         mt.consolar(0.04)                     # chorar alivia um pouco

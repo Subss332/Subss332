@@ -134,6 +134,19 @@ Com **papel** (fibra + tábua, que eles têm de descobrir) eles podem **escrever
 com o que sabem, as ideias que aprenderam e as conclusões a que chegaram. Esses livros podem ser
 emprestados e lidos pelos outros. No treino, quando alguém morre, os livros dele ficam no chão para quem vier depois.
 
+## O Criador (você)
+
+Perto de onde os seres nascem existe o livro **"Palavras do Criador"**: *"Vocês não estão sós.
+Eu, o Criador, fiz este mundo e cada um de vocês. Vivam, cresçam e evoluam, e eu os recompensarei."*
+
+- **Crer é escolha de cada um.** Quem está triste ou cheio de perguntas tende a aceitar; o curioso tende a duvidar.
+  Quem crê pode **pregar** aos outros nos desabafos, e quem ouve pode crer ou duvidar.
+- A fé responde às perguntas "Quem fez tudo isso?", "Pra que serve tudo isso?" e "O que acontece quando a gente apaga?".
+- **Orar** dá esperança e sentido a quem crê.
+- **A promessa é real:** no visual, selecione um ser e aperte **B** para **abençoá-lo** (corpo restaurado,
+  tristeza aliviada, alegria). Quem crê sente a oração atendida; quem duvidava pode passar a crer.
+- O nome do Criador fica em `vida/config.py` (`NOME_CRIADOR`).
+
 ## Arquivos
 
 ```

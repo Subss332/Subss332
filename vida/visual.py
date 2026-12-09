@@ -122,6 +122,8 @@ def rodar(sim, salvar=None):
                     tps = max(1, tps // 2)
                 elif k in (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4):
                     aba = int(ev.unicode) if ev.unicode.isdigit() else aba
+                elif k == pygame.K_b:
+                    sim.seres[sel].receber_bencao()
                 elif k == pygame.K_s and salvar:
                     salvar(sim)
                     mon.add(sim.mundo.tick, "INFO", "mundo salvo")
@@ -216,7 +218,7 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
               f"{ms:.2f} ms/tick | bugs {n_bugs} | {'PAUSADO' if pausado else 'rodando'}")
     _txt(tela, fonte, status, 6, MAPA_H + 4, (255, 255, 120))
     _txt(tela, fonte_p, "ESPAÇO pausa | N passo | +/- velocidade | 1 eventos 2 técnico 3 bugs 4 estatísticas | "
-                        "clique = selecionar | S salvar | ESC sair", 6, MAPA_H + 22, (160, 160, 160))
+                        "clique = selecionar | B abençoar | S salvar | ESC", 6, MAPA_H + 22, (160, 160, 160))
     # ---- ser selecionado (embaixo do mapa) ----
     s = sim.seres[sel]
     mt = s.mente
@@ -237,7 +239,9 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
     rel = "  ".join(f"{sim.seres[j].nome}: af {r[0]:+.2f} conf {r[1]:.2f} atr {r[2]:.2f}" for j, r in s.rel.items())
     _txt(tela, fonte_p, f"relações: {rel}", 6, y0 + 110)
     tr = " ".join(f"{k[:3]}{v:.1f}" for k, v in s.tracos.items())
-    _txt(tela, fonte_p, f"personalidade: {tr}   temperatura {s.temperatura:.2f}", 6, y0 + 126)
+    fe = "CRÊ no Criador" if "fe" in mt.ideias else ("duvida" if mt.duvidou else "não conhece")
+    _txt(tela, fonte_p, f"personalidade: {tr}   temperatura {s.temperatura:.2f}   fé: {fe}  bênçãos {mt.bencaos}",
+         6, y0 + 126)
 
     # ---- painel lateral ----
     px = MAPA_W + 8

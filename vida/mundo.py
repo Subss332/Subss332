@@ -71,6 +71,10 @@ class Mundo:
     def _espalhar_livros(self):
         ouro = [(OURO, int(x), int(y)) for y, x in zip(*np.nonzero(self.tipo == OURO))]
         for livro in livros_dos_antigos(ouro):
+            if livro.autor == "o Criador":          # o Criador deixa o seu livro onde eles nascem
+                cx, cy = LARGURA // 2, ALTURA // 2
+                self.livros[(cx + 2, cy)] = [livro]
+                continue
             while True:
                 x, y = self._ponto(3)
                 if self.tipo[y, x] == VAZIO and (x, y) not in self.livros:

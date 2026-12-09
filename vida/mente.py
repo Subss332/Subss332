@@ -32,7 +32,7 @@ INFINITIVO = {
     "presentear": "dar presentes", "propor_troca": "negociar", "propor_casamento": "pedir alguém em casamento",
     "divorciar": "me separar", "ensinar": "ensinar", "roubar": "roubar", "descansar": "ficar parado",
     "refletir": "pensar na vida", "ler": "ler", "buscar_livro": "procurar livros", "escrever": "escrever",
-    "desabafar": "desabafar", "dar_livro": "emprestar livros", "chorar": "chorar",
+    "desabafar": "desabafar", "dar_livro": "emprestar livros", "chorar": "chorar", "orar": "orar",
 }
 DOR = {"fome": "a fome", "sede": "a sede", "energia": "o cansaço", "social": "a solidão",
        "conforto": "o desconforto"}
@@ -40,12 +40,12 @@ DOR = {"fome": "a fome", "sede": "a sede", "energia": "o cansaço", "social": "a
 # que ideias respondem que perguntas (o resto só se resolve vivendo)
 RESPONDE = {
     "triste": {"impermanencia", "amizade"},
-    "sentido": {"trabalho", "amor", "finitude"},
-    "finitude": {"finitude"},
+    "sentido": {"trabalho", "amor", "finitude", "fe"},
+    "finitude": {"finitude", "fe"},
     "eu": {"amizade", "liberdade"},
     "habito": {"questionar", "liberdade"},
     "livre": {"liberdade"},
-    "origem": set(),                      # ninguém sabe quem foram os Antigos
+    "origem": {"fe"},                     # só a fé dá uma resposta
 }
 EXISTENCIAIS = {"sentido", "finitude", "origem", "livre", "eu"}
 
@@ -85,6 +85,9 @@ class Mente:
         self.hipotese_origem = False
         self.ultimo_choro = -999
         self.ultimos_desabafos = {}
+        self.duvidou = False
+        self.bencaos = 0
+        self.ultima_oracao = -999
         self.amor_por = None
 
     # ---------------- utilidades ----------------
@@ -314,8 +317,20 @@ class Mente:
             elif chave == "triste":
                 self.resolver(chave, "Acho que a tristeza também faz parte de estar vivo.")
 
+    def chance_de_crer(self):
+        """Ninguém é obrigado a crer: quem sofre e se pergunta tende a aceitar; o curioso duvida."""
+        s = self.ser
+        p = 0.3 + 0.5 * self.tristeza + 0.3 * self.inquietacao + 0.25 * (1 - s.tracos["curiosidade"])
+        p += 0.1 * self.bencaos
+        return clip01(p)
+
     def aprender_ideia(self, ideia, fonte):
         if ideia in self.ideias:
+            return False
+        if ideia == "fe" and self.ser.rng.random() > self.chance_de_crer():
+            if not self.duvidou:
+                self.duvidou = True
+                self.pensar_alto(f"{fonte} que existe um Criador... Não sei se acredito nisso.", "duvida")
             return False
         self.ideias.add(ideia)
         self.sentido = clip01(self.sentido + 0.1)

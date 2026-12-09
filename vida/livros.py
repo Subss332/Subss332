@@ -17,6 +17,8 @@ IDEIAS = {
     "amor": "Amar é escolher o outro todos os dias.",
     "questionar": "Quem pergunta já começou a responder.",
     "liberdade": "Somos livres, mas a liberdade pesa: cada escolha é nossa.",
+    "fe": "Vocês não estão sós. Eu, o Criador, fiz este mundo e cada um de vocês. "
+          "Vivam, cresçam e evoluam, e eu os recompensarei.",
 }
 EFEITO_IDEIA = {
     "impermanencia": "a tristeza passa mais rápido",
@@ -26,6 +28,7 @@ EFEITO_IDEIA = {
     "amor": "o casamento pesa mais na felicidade",
     "questionar": "reflete melhor e chega a conclusões próprias",
     "liberdade": "escolhe com mais calma (menos impulsivo)",
+    "fe": "acredita no Criador: orar dá esperança e sentido",
 }
 N_IDEIAS = len(IDEIAS)
 
@@ -62,4 +65,5 @@ def livros_dos_antigos(locais_ouro):
         Livro("Dois caminhos, uma casa", A, 15, ideias=["amor"]),
         Livro("Pergunte sempre", A, 12, ideias=["questionar"]),
         Livro("Sobre a escolha", A, 17, ideias=["liberdade"]),
+        Livro("Palavras do Criador", "o Criador", 15, ideias=["fe"]),
     ]
