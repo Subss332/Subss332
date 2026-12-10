@@ -20,6 +20,11 @@ jobs:
         run: pip install numpy pygame pyinstaller
       - name: Testar (simula 1 dia sem janela)
         run: python main.py viver --dias 1
+      - name: Testar o visual (abre a janela sem tela por alguns segundos)
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: python main.py visual --teste 600
       - name: Gerar o executável
         run: pyinstaller --onefile --name VIDA --add-data "dados/cerebros.npz;dados" --hidden-import vida.visual main.py
       - name: Montar pacote

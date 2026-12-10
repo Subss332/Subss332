@@ -142,7 +142,9 @@ def cmd_visual(args):
                 f.write(f"dia {d:3d} hora {h:3d}  [{tipo}]  {txt}\n")
         escrever_diarios(s, DIARIOS)
 
-    visual.rodar(sim, salvar)
+    visual.rodar(sim, salvar, quadros=args.teste)
+    if args.teste:
+        return 0
     salvar(sim)
     print(sim.resumo())
 
@@ -170,6 +172,7 @@ def main():
 
     w = sub.add_parser("visual", help="janela com tabuleiro + painel técnico (precisa de pygame)")
     w.add_argument("--continuar", action="store_true")
+    w.add_argument("--teste", type=int, default=None, help="fecha sozinho após N quadros (teste)")
     w.add_argument("--semente", type=int, default=None)
 
     u = sub.add_parser("auditar", help="mede se as decisões vêm da mente/personalidade (livre-arbítrio)")

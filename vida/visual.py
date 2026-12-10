@@ -27,7 +27,7 @@ COR_SER = [(40, 200, 255), (60, 120, 255), (255, 80, 200), (255, 70, 70), (120, 
            (200, 140, 255), (255, 150, 90), (90, 230, 210), (230, 230, 230), (170, 200, 60), (255, 120, 160)]
 
 
-def cor(s):
+def cor_ser(s):
     return COR_SER[s.id % len(COR_SER)]
 COR_TERRENO = {M.AGUA: (60, 110, 200), M.ARVORE: (40, 140, 60), M.ROCHA: (130, 130, 130),
                M.ARBUSTO: (120, 200, 80), M.OURO: (230, 190, 40)}
@@ -95,7 +95,8 @@ def _barra(tela, x, y, w, v, cor):
     pygame.draw.rect(tela, cor, (x, y, int(w * max(0, min(1, v))), 8))
 
 
-def rodar(sim, salvar=None):
+def rodar(sim, salvar=None, quadros=None):
+    """quadros: se dado, fecha sozinho depois desse número de quadros (teste automático)."""
     pygame.init()
     tela = pygame.display.set_mode((TELA_W, TELA_H))
     pygame.display.set_caption("VIDA — visual de depuração")
@@ -108,6 +109,11 @@ def rodar(sim, salvar=None):
     acum = 0.0
     rodando = True
     while rodando:
+        if quadros is not None:
+            quadros -= 1
+            if quadros < 0:
+                break
+            tps = 200
         dt = relogio.tick(60) / 1000
         passos = 0
         for ev in pygame.event.get():
@@ -199,7 +205,7 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
         cx, cy = s.x * CEL + CEL // 2, s.y * CEL + CEL // 2
         if s.conjuge is not None:
             pygame.draw.circle(tela, (255, 215, 0), (cx, cy), 9, 2)
-        pygame.draw.circle(tela, cor(s), (cx, cy), 6)
+        pygame.draw.circle(tela, cor_ser(s), (cx, cy), 6)
         pygame.draw.circle(tela, (0, 0, 0), (cx, cy), 6, 1)
         if s.id == sel:
             pygame.draw.circle(tela, (255, 255, 255), (cx, cy), 12, 1)
@@ -213,7 +219,7 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
         by = max(0, cy - 22)
         fundo = (255, 255, 255) if s.mente.tristeza < 0.45 else (170, 190, 255)
         pygame.draw.rect(tela, fundo, (bx, by, img.get_width() + 4, 14))
-        pygame.draw.rect(tela, cor(s), (bx, by, img.get_width() + 4, 14), 1)
+        pygame.draw.rect(tela, cor_ser(s), (bx, by, img.get_width() + 4, 14), 1)
         tela.blit(img, (bx + 2, by + 1))
 
     # ---- barra de status ----
@@ -229,7 +235,7 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
     mt = s.mente
     y0 = MAPA_H + 42
     _txt(tela, fonte, f"{s.nome} ({s.sexo})  pos ({s.x},{s.y})  saúde {s.saude:.2f}  bem {s.bem:.2f}  "
-                      f"cônjuge {sim.seres[s.conjuge].nome if s.conjuge is not None else '-'}", 6, y0, cor(s))
+                      f"cônjuge {sim.seres[s.conjuge].nome if s.conjuge is not None else '-'}", 6, y0, cor_ser(s))
     for i, (n, v) in enumerate(zip(NECESSIDADES + ["tristeza", "alegria", "sentido"],
                                    list(s.nec) + [mt.tristeza, mt.alegria, mt.sentido])):
         _txt(tela, fonte_p, n, 6 + i * 105, y0 + 18)
@@ -275,7 +281,7 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
     elif aba == 2:
         for o in sim.seres:
             c = o.cerebro
-            linhas.append((f"== {o.nome}  ação: {o.ultima_acao}  ok={o.sucesso}", cor(o)))
+            linhas.append((f"== {o.nome}  ação: {o.ultima_acao}  ok={o.sucesso}", cor_ser(o)))
             if c.memoria is not None:
                 _, a, p, v = c.memoria
                 top = np.argsort(p)[::-1][:4]
