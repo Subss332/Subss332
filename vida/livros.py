@@ -19,6 +19,12 @@ IDEIAS = {
     "liberdade": "Somos livres, mas a liberdade pesa: cada escolha é nossa.",
     "fe": "Vocês não estão sós. Eu, o Criador, fiz este mundo e cada um de vocês. "
           "Vivam, cresçam e evoluam, e eu os recompensarei.",
+    # livros de SENTIMENTOS: dão nome ao que se sente e um jeito de atravessar
+    "luto": "Quem amamos e perdemos continua em nós, no que fazemos por quem ficou.",
+    "saudade": "Saudade é o amor que ficou sem lugar. Falar de quem falta alivia.",
+    "medo": "O medo avisa, mas não decide. Prepare-se e siga.",
+    "ciume": "Amar não é possuir. O outro não é seu: é com você.",
+    "memoria": "A memória não é um espelho: é uma história que contamos a nós mesmos.",
 }
 EFEITO_IDEIA = {
     "impermanencia": "a tristeza passa mais rápido",
@@ -29,6 +35,11 @@ EFEITO_IDEIA = {
     "questionar": "reflete melhor e chega a conclusões próprias",
     "liberdade": "escolhe com mais calma (menos impulsivo)",
     "fe": "acredita no Criador: orar dá esperança e sentido",
+    "luto": "lembranças de perda doem menos",
+    "saudade": "a saudade pesa menos; falar das lembranças consola mais",
+    "medo": "o medo pesa menos",
+    "ciume": "o ciúme cresce menos",
+    "memoria": "aceita a incerteza das próprias lembranças",
 }
 N_IDEIAS = len(IDEIAS)
 LISTA_IDEIAS = list(IDEIAS)
@@ -68,4 +79,9 @@ def livros_dos_antigos(locais_ouro):
         Livro("Pergunte sempre", A, 12, ideias=["questionar"]),
         Livro("Sobre a escolha", A, 17, ideias=["liberdade"]),
         Livro("Palavras do Criador", "o Criador", 15, ideias=["fe"]),
+        Livro("O que fica", A, 14, ideias=["luto"]),
+        Livro("O peso da ausência", A, 12, ideias=["saudade"]),
+        Livro("Antes do inverno", A, 12, ideias=["medo"]),
+        Livro("Ciúme não é amor", A, 12, ideias=["ciume"]),
+        Livro("O espelho quebrado", A, 14, ideias=["memoria"]),
     ]

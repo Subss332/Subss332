@@ -175,6 +175,30 @@ casam) e depois são adultos livres. A fertilidade cai conforme o mundo enche (m
 **Casa como abrigo.** A obra já protege em parte (meia parede já corta o vento); casa pronta protege
 totalmente do frio, melhora o sono e vira depósito.
 
+## Memória e Verdade (vidas passadas, sonhos, lembranças contadas)
+
+Cada lembrança guarda o que aconteceu, com quem, o peso emocional, o contexto e **de onde ele acha que
+ela veio**, com uma certeza que apaga com o tempo. A verdade fica registrada só para você.
+
+- **Vidas passadas implantadas:** o **Caio** nasce lembrando de ter visto a mãe morrer de frio num inverno
+  e o irmão sumir na neve. **Davi, Lia e Maya** lembram de infâncias boas. Eles acham que viveram isso.
+- **Lembranças voltam sozinhas** quando o contexto combina (o inverno traz o inverno da perda) e trazem a
+  emoção junto: real ou falsa, dói igual.
+- **Sonhos** misturam lembranças ("Sonhei que Davi sumiu na neve..."). **Lembranças contadas** num desabafo
+  entram na memória de quem ouviu. Com o tempo a origem apaga e **sonhos e histórias dos outros viram
+  "lembranças minhas"** (a crônica avisa: "[só o Criador sabe]").
+- Quando algo não bate ("lembro que fulano morreu... mas ele está aqui"), surge a pergunta
+  **"Será que isso aconteceu mesmo?"**.
+- **Medo** nasce de avaliar a situação: o inverno chegando x estar desprotegido x **lembrar de perdas no
+  frio**. Por isso o Caio tende a temer o inverno mais que os outros, sem nenhuma regra dizendo isso.
+- **Livros de sentimentos:** "O que fica" (luto), "O peso da ausência" (saudade), "Antes do inverno" (medo),
+  "Ciúme não é amor" (ciúme), "O espelho quebrado" (memória). Dão nome ao que se sente e um jeito de
+  atravessar; cada um aceita, aceita em parte ou rejeita.
+- O cérebro agora tem **64 neurônios** (eram 24); os cérebros treinados foram transplantados para o maior.
+
+O plano completo do projeto (arquitetura Rust + PyTorch, sentimentos em três níveis, experimento de
+memória) está em [`docs/DESIGN.md`](docs/DESIGN.md).
+
 ## O Criador (você)
 
 Perto de onde os seres nascem existe o livro **"Palavras do Criador"**: *"Vocês não estão sós.

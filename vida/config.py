@@ -114,9 +114,9 @@ CHANCE_CONCEPCAO = 0.25     # por intimidade entre homem e mulher adultos, não 
 MAX_POP = 12                # a fertilidade cai conforme o mundo enche
 
 # ---------------- Cérebro ----------------
-N_ENTRADAS = 77                 # 49 corpo/mundo + 5 personalidade + 14 mente + 5 estação/carga/estoque + 4 amor/família
-N_OCULTOS = 24
+N_ENTRADAS = 81                 # ... + 4 amor/família + 4 memória/medo/verdade
+N_OCULTOS = 64                  # era 24: mais neurônios
 N_SAIDAS = N_ACOES + N_ITENS * 2 + N_RECEITAS + 3 + 1   # ações | dar | querer | receita | pessoa | valor
-N_IDEIAS_AVAL = 8               # = número de ideias (vida/livros.py confere)
-N_ENT_AVAL = 29 + N_IDEIAS_AVAL # propostas + ideias/conclusões/dúvidas + emoções + personalidade + intimidade (último)
+N_IDEIAS_AVAL = 13              # = número de ideias (vida/livros.py confere)
+N_ENT_AVAL = 29 + N_IDEIAS_AVAL # 0-27 propostas/emoções/personalidade | 28-35 ideias 1-8 | 36 intimidade | 37+ ideias novas
 N_OC_AVAL = 8

@@ -126,6 +126,10 @@ VALOR DOS ITENS: uma fórmula minha resume "quanto este item vale pra mim agora"
 COMO A INFLUÊNCIA SE MISTURA: livro pesa 1.0, pessoa 0.6, conversa casual 0.3; ideia esquecida perde
   0.01% de força por tick; orar reforça a fé; quem crê muito fala do que crê (10% x força por conversa);
   quem escuta um desabafo responde com a ideia em que MAIS acredita. O QUANTO convence é sempre o juízo dele.
+MEMÓRIA: lembranças voltam sozinhas quando o contexto combina (involuntário, como em nós); a certeza da
+  ORIGEM apaga em ritmos fixos (ouvida e sonho mais rápido) e então viram "minhas"; passados implantados
+  (Caio: perdas no inverno; os outros: infâncias boas) são escritos por nós. O que ele FAZ com a lembrança é dele.
+MEDO: avaliação fixa (ameaça perto x desproteção x lembranças ruins daquilo).
 EFEITO DAS IDEIAS: o que cada ideia faz na mente é fixo, mas proporcional ao quanto ele acredita.
 FRASES: os textos dos pensamentos são modelos prontos; QUANDO e QUAL pensamento surge vem da mente dele.
 """

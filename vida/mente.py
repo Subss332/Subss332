@@ -31,6 +31,7 @@ import numpy as np
 
 from .config import ACOES, A, ACOES_SOCIAIS, NECESSIDADES
 from .livros import IDEIAS
+from .memoria import Memoria
 
 INFINITIVO = {
     "explorar": "explorar", "obter_agua": "buscar água", "obter_madeira": "pegar madeira",
@@ -47,15 +48,16 @@ DOR = {"fome": "a fome", "sede": "a sede", "energia": "o cansaço", "social": "a
 
 # que ideias respondem que perguntas (o resto só se resolve vivendo)
 RESPONDE = {
-    "triste": {"impermanencia", "amizade"},
+    "triste": {"impermanencia", "amizade", "luto"},
     "sentido": {"trabalho", "amor", "finitude", "fe"},
     "finitude": {"finitude", "fe"},
     "eu": {"amizade", "liberdade"},
     "habito": {"questionar", "liberdade"},
     "livre": {"liberdade"},
     "origem": {"fe"},                     # só a fé dá uma resposta
+    "verdade": {"memoria"},
 }
-EXISTENCIAIS = {"sentido", "finitude", "origem", "livre", "eu"}
+EXISTENCIAIS = {"sentido", "finitude", "origem", "livre", "eu", "verdade"}
 
 
 def de(txt):
@@ -95,6 +97,11 @@ class Mente:
         self.ciume = 0.0
         self.ultimo_ciume = -999
         self.ultima_saudade = -999
+        # memória e medo
+        self.memoria = Memoria(self)
+        self.medo = 0.0
+        self.viu_morte = -9999
+        self.ultimo_sonho = -9999
         self.recentes = deque(maxlen=6)       # (tick, o que aconteceu comigo)
         self.causa = None
         self.diario = []                      # (dia, hora, texto)
@@ -146,6 +153,10 @@ class Mente:
         self.alegria = clip01(self.alegria * 0.99 + pos)
         self.sentido *= 0.9995
         self.ciume *= 0.995
+        if self.tick % 10 == 0:
+            self.memoria.passar(10)
+            self.memoria.talvez_lembrar(self.ser.rng, 0.05 * (1 + 2 * self.tristeza))
+            self.medo += (self.ser.avaliar_medo() - self.medo) * 0.2
         if neg > 0 and self.causa is None:
             self.causa = self._atribuir()
         if self.tristeza < 0.1:
@@ -197,6 +208,7 @@ class Mente:
             self.pensar_alto(f"Sinto falta de {quem.nome}." if quem.vivo else f"{quem.nome} não volta mais...", "saudade")
 
     def sentir_ciume(self, amado, rival, quanto):
+        quanto *= 1 - 0.5 * self.f("ciume")
         self.ciume = clip01(self.ciume + quanto)
         s = self.ser
         s.rel[rival.id][0] = max(-1.0, s.rel[rival.id][0] - 0.03 * quanto)
@@ -384,6 +396,8 @@ class Mente:
                 self.resolver(chave, "Acho que eu escolho... mas nem sempre sei por quê.")
             elif chave == "triste":
                 self.resolver(chave, "Acho que a tristeza também faz parte de estar vivo.")
+            elif chave == "verdade":
+                self.resolver(chave, "Talvez não importe se aconteceu mesmo. O que eu sinto é meu.")
 
     # ---------------- influência (livros, pessoas, a própria vida) ----------------
     def receber_ideia(self, ideia, fonte, de=None, livro=False, intensidade=1.0, origem=None):

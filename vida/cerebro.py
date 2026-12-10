@@ -153,7 +153,12 @@ class Cerebro:
 
 def layout_atual():
     return {"n_entradas": N_ENTRADAS, "acoes": list(ACOES), "itens": list(ITENS),
-            "receitas": ["+".join(k) for k, _ in LISTA_RECEITAS], "n_ent_aval": N_ENT_AVAL}
+            "receitas": ["+".join(k) for k, _ in LISTA_RECEITAS], "n_ent_aval": N_ENT_AVAL, "n_ocultos": H}
+
+
+def idx_ideia_aval(i):
+    """Posição da ideia i na entrada do juízo (as 8 primeiras vêm antes do sinal de intimidade)."""
+    return 28 + i if i < 8 else 37 + (i - 8)
 
 
 LAYOUT_V1 = {"n_entradas": 54, "acoes": ACOES[:20], "itens": ITENS[:12],
@@ -174,8 +179,9 @@ def migrar(genoma, lay_antigo, rng):
     if lay_antigo == novo:
         return genoma
     ni_v = lay_antigo["n_entradas"]
-    formas_v = {"Wi": (H, ni_v), "Wr": (H, H), "bh": (H,),
-                "Wo": (len(_linhas_saida(lay_antigo)), H), "bo": (len(_linhas_saida(lay_antigo)),),
+    hv = lay_antigo.get("n_ocultos", 24)
+    formas_v = {"Wi": (hv, ni_v), "Wr": (hv, hv), "bh": (hv,),
+                "Wo": (len(_linhas_saida(lay_antigo)), hv), "bo": (len(_linhas_saida(lay_antigo)),),
                 "E1": (N_OC_AVAL, lay_antigo["n_ent_aval"]), "e1": (N_OC_AVAL,), "E2": (N_OC_AVAL,), "e2": (1,)}
     velho, i = {}, 0
     for nome, _ in FORMAS:
@@ -185,16 +191,20 @@ def migrar(genoma, lay_antigo, rng):
     p = {k: v.copy() for k, v in Genoma.aleatorio(rng).partes().items()}
     # entradas novas nascem com pesos pequenos e DIFERENTES em cada indivíduo:
     # cada um começa reagindo de um jeito à novidade, e a evolução escolhe
-    p["Wi"][:, ni_v:] = rng.normal(0, 0.1, (H, N_ENTRADAS - ni_v))
-    p["Wi"][:, :ni_v] = velho["Wi"]
-    p["Wr"], p["bh"] = velho["Wr"], velho["bh"]
+    p["Wi"][:] = rng.normal(0, 0.1, (H, N_ENTRADAS))
+    p["Wi"][:hv, :ni_v] = velho["Wi"]
+    p["Wr"][:] = rng.normal(0, 0.05, (H, H))               # neurônios novos nascem fracos e diferentes
+    p["Wr"][:hv, :hv] = velho["Wr"]
+    p["bh"][:] = 0
+    p["bh"][:hv] = velho["bh"]
     p["Wo"] *= 0.3                                         # saídas novas: fracas e aleatórias
     p["bo"][:] = 0
     lin_v = {n: k for k, n in enumerate(_linhas_saida(lay_antigo))}
     media_bias = float(velho["bo"][:len(lay_antigo["acoes"])].mean())
     for k, n in enumerate(_linhas_saida(novo)):
         if n in lin_v:
-            p["Wo"][k] = velho["Wo"][lin_v[n]]
+            p["Wo"][k, :] = rng.normal(0, 0.05, H)
+            p["Wo"][k, :hv] = velho["Wo"][lin_v[n]]
             p["bo"][k] = velho["bo"][lin_v[n]]
         elif n[0] == "acao":
             p["bo"][k] = media_bias

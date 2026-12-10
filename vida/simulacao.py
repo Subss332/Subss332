@@ -8,7 +8,8 @@ from .ser import Ser
 
 
 class Simulacao:
-    def __init__(self, genomas, semente=None, aprender=True, modo_vida=True, registrar=True, tracos=None):
+    def __init__(self, genomas, semente=None, aprender=True, modo_vida=True, registrar=True, tracos=None,
+                 passados=True):
         self.rng = np.random.default_rng(semente)
         self.mundo = Mundo(self.rng)
         self.modo_vida = modo_vida        # True: desmaia e acorda. False (treino): morre.
@@ -25,6 +26,9 @@ class Simulacao:
                 if a is not b:   # a atração inicial é só uma faísca; o resto vem da história vivida juntos
                     atr = np.clip(0.15 + 0.3 * self.compat(a, b) + self.rng.normal(0, 0.2), 0, 1)
                     a.rel[b.id] = np.array([0.0, 0.5, atr])
+        if passados:                       # vidas passadas implantadas (só nós sabemos que são falsas)
+            for s in self.seres:
+                s.mente.memoria.implantar(s.nome, s.rng)
 
     def compat(self, a, b):
         return 1 - float(np.abs(a.tracos_vet - b.tracos_vet).mean())
@@ -50,6 +54,7 @@ class Simulacao:
             o.rel[f.id] = np.array([0.0, 0.5, 0.0])
             f.rel[o.id] = np.array([0.0, 0.5, 0.0])
         for p in (mae, pai):
+            p.mente.memoria.guardar("nasceu {p}, nosso filho", f.nome, 1.0, 0.9, {"familia", "casa", "amor"})
             p.rel[f.id] = np.array([0.7, 0.9, 0.0])     # amor de pai e mãe
             f.rel[p.id] = np.array([0.6, 0.9, 0.0])
             p.filhos.append(f.id)
@@ -102,6 +107,7 @@ class Simulacao:
         a.conjuge, b.conjuge = b.id, a.id
         for x, y in ((a, b), (b, a)):
             x.rel[y.id][0] = min(1.0, x.rel[y.id][0] + 0.1)
+            x.mente.memoria.guardar("me casei com {p}", y.nome, 0.9, 0.8, {"amor", "familia", "casa"})
         self.evento("casamento", f"{a.nome} e {b.nome} se CASARAM")
 
     def divorcio(self, quem, outro):
@@ -110,6 +116,7 @@ class Simulacao:
         outro.mente.lembrar(f"{quem.nome} ter me deixado")
         for x, y in ((quem, outro), (outro, quem)):
             x.rel[y.id][0] = max(-1.0, x.rel[y.id][0] - 0.2)
+            x.mente.memoria.guardar("{p} e eu nos separamos", y.nome, -0.7, 0.7, {"amor", "solidao", "familia"})
         for x in (quem, outro):            # separação dói nos dois
             x.nec[3] = max(0.0, x.nec[3] - 0.4)
             x.bonus -= 0.3
@@ -121,6 +128,13 @@ class Simulacao:
             if o is not s and o.vivo and max(abs(o.x - s.x), abs(o.y - s.y)) <= RAIO_VISAO:
                 o.mente.gatilhos.add("finitude")
                 o.mente.lembrar(f"ver {s.nome} {'morrer' if not self.modo_vida else 'desmaiar'}")
+                o.mente.viu_morte = self.mundo.tick
+                morreu = not self.modo_vida
+                ctx = {"morte"} | ({"inverno", "frio"} if self.mundo.inverno else set())
+                if o.id in s.pais or o.id in s.filhos or o.conjuge == s.id:
+                    ctx.add("familia")
+                o.mente.memoria.guardar("vi {p} " + ("morrer" if morreu else "cair desmaiado"), s.nome,
+                                        -0.9 if morreu else -0.4, 0.9 if morreu else 0.5, ctx)
         if not self.modo_vida:
             for lv in s.livros:                    # os livros ficam no chão para os outros
                 self.mundo.largar_livro(s.x, s.y, lv)
@@ -142,6 +156,8 @@ class Simulacao:
         s.cerebro.recompensa -= 2.0
         s.mente.lembrar("ter desmaiado")
         s.mente.gatilhos.add("finitude")
+        s.mente.memoria.guardar("apaguei de cansaço e acordei sem metade das minhas coisas", None, -0.6, 0.6,
+                                {"morte", "solidao"} | ({"inverno", "frio"} if self.mundo.inverno else set()))
         self.evento("desmaio", f"{s.nome} DESMAIOU e perdeu metade das coisas")
 
     # ---------- resultado ----------

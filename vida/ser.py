@@ -12,7 +12,7 @@ from .config import (GRAVIDEZ_TICKS, ADULTO_DIAS, CHANCE_CONCEPCAO, MAX_POP, DUR
                      RECEITAS, LISTA_RECEITAS, N_RECEITAS, VALOR_ITEM, VALOR_CASA, CASA_CUSTO,
                      MATERIAL_CASA, NECESSIDADES, DECAIMENTO, TRACOS, ACOES, A, N_ACOES,
                      ACOES_SOCIAIS, FALAS, N_ENTRADAS, N_ENT_AVAL)
-from .cerebro import Cerebro, SL_DAR, SL_QUERER, SL_RECEITA, SL_PESSOA
+from .cerebro import idx_ideia_aval, Cerebro, SL_DAR, SL_QUERER, SL_RECEITA, SL_PESSOA
 from .mente import Mente, RESPONDE, EXISTENCIAIS, clip01
 from .livros import N_IDEIAS, LISTA_IDEIAS, Livro
 from . import mundo as M
@@ -193,7 +193,36 @@ class Ser:
         x[75] = float(self.gravidez is not None or (self.conjuge is not None and
                                                      self.sim.seres[self.conjuge].gravidez is not None))
         x[76] = 0.0 if self.adulto else 1.0                  # ainda é criança
+        x[77], x[78] = mt.memoria.ativa_val, mt.memoria.ativa_int   # a lembrança que está na cabeça
+        x[79] = mt.medo
+        x[80] = float("verdade" in mt.perguntas)             # duvidando das próprias lembranças
         return x
+
+    def avaliar_medo(self):
+        """MEDO por avaliação: o quanto uma ameaça está perto x o quanto estou desprotegido x o que eu lembro.
+        Ninguém diz 'tenha medo do inverno': quem lembra de perder alguém no frio sente mais."""
+        m = self.sim.mundo
+        from .config import ANO_DIAS, INVERNO_DIAS
+        if m.inverno:
+            perto = 1.0
+        else:
+            falta = (ANO_DIAS - INVERNO_DIAS) - ((m.dia - 1) % ANO_DIAS) - m.hora / DURACAO_DIA
+            perto = float(np.clip(1 - falta / 3, 0, 1))
+        c = self.casa_ref()
+        protecao = 1.0 if c is not None else max(self.abrigo(), 0.5 if self.inv[IDX["roupa"]] else 0.0)
+        comida = self.inv[IDX["comida"]] + self.inv[IDX["refeicao"]]
+        if c is not None:
+            comida += c.estoque[IDX["comida"]] + c.estoque[IDX["refeicao"]]
+        vulner = 0.6 * (1 - protecao) + 0.4 * (1 - min(1.0, comida / 8))
+        lembra = 0.0
+        for lb in self.mente.memoria.itens:
+            if lb.valencia < 0 and "inverno" in lb.contexto:
+                crer = 1.0 if lb.fonte_crida == "vivida" else 0.5
+                lembra = max(lembra, lb.intensidade * (0.4 + 0.6 * lb.certeza) * crer)
+        medo = perto * vulner * (0.3 + 0.7 * lembra)
+        if self.saude < 0.5:
+            medo = max(medo, 1 - self.saude)
+        return float(np.clip(medo, 0, 1))
 
     def _livro_para_ler(self):
         for lv in self.livros:
@@ -251,7 +280,8 @@ class Ser:
         if self.conjuge is not None:
             bonus += 0.05 * mt.f("amor") * (0.5 + 0.5 * self.rel[self.conjuge][0])
         self.bem_bruto = (0.85 * base + bonus) * (0.5 + 0.5 * self.saude)
-        dor = (1 - 0.35 * mt.tristeza) * (1 - 0.08 * mt.inquietacao) * (1 - 0.12 * mt.saudade) * (1 - 0.12 * mt.ciume)
+        dor = ((1 - 0.35 * mt.tristeza) * (1 - 0.08 * mt.inquietacao) * (1 - 0.12 * mt.ciume) *
+               (1 - 0.12 * mt.saudade * (1 - 0.5 * mt.f("saudade"))) * (1 - 0.12 * mt.medo * (1 - 0.5 * mt.f("medo"))))
         return self.bem_bruto * dor
 
     # ================= decisão =================
@@ -552,6 +582,12 @@ class Ser:
         ganho = 0.025 * (1 + self.abrigo())
         if self.sim.mundo.noite:
             ganho *= 1.5
+            mt = self.mente
+            if mt.tick - mt.ultimo_sonho > 200 and self.rng.random() < 0.03:
+                mt.ultimo_sonho = mt.tick
+                sonho = mt.memoria.sonhar(self.rng)
+                if sonho is not None and sonho.intensidade > 0.3:
+                    mt.pensar_alto(sonho.como_ele_lembra() + ("..." if sonho.valencia < 0 else "."), "sonho")
         self.nec[ENERGIA] += ganho
         return True
 
@@ -668,6 +704,8 @@ class Ser:
         mt.bencaos += 1
         self.bonus += 1.0
         orou = self.sim.mundo.tick - mt.ultima_oracao < 240
+        mt.memoria.guardar("senti algo me levantar do nada, quando eu precisava", None, 0.8, 0.7,
+                           {"solidao", "frio", "morte", "noite"})
         conhece = mt.f("fe") > 0 or mt.duvidou or any(lv.autor == "o Criador" for lv in self.lidos)
         if not conhece:                       # nunca ouviu falar do Criador: não tem a quem atribuir
             mt.pensar_alto("Algo aconteceu comigo... foi sorte? Foi alguém?", "fe")
@@ -822,6 +860,10 @@ class Ser:
         if clima > 0.2:
             self.marcar_momento(o, 0.2)
             o.marcar_momento(self, 0.2)
+            if self.rng.random() < 0.1:               # contar uma lembrança boa
+                lb = self.mente.memoria.mais_marcante(negativa=False)
+                if lb is not None and o.mente.memoria.ouvir(lb, self, o.tracos["empatia"]) is not None:
+                    self.sim.contar("contou_lembranca")
         self._testemunhas_ciume(o, 0.05)
         self.sim.contar("conversa")
         mt = self.mente
@@ -842,6 +884,11 @@ class Ser:
         mt.consolar(0.12 * escuta)
         if mt.tristeza > 0.2:                     # quem te escuta na dor fica marcado em você
             self.marcar_momento(o, 1.5 * min(1.0, escuta))
+        lb = mt.memoria.mais_marcante(negativa=True)
+        if lb is not None and o.mente.memoria.ouvir(lb, self, o.tracos["empatia"]) is not None:
+            mt.consolar(0.05 * (1 + mt.f("saudade")))            # contar o que dói alivia
+            o.mente.tristeza = min(1.0, o.mente.tristeza + 0.05 * o.tracos["empatia"] * lb.intensidade)
+            self.sim.contar("contou_lembranca")
         for s in (self, o):
             s.nec[SOCIAL] = min(1.0, s.nec[SOCIAL] + 0.1)
         self._afinidade(o, self, 0.02)
@@ -933,7 +980,7 @@ class Ser:
         v[16] = float(livro)
         if ideia is not None:
             v[26] = self.mente.f(ideia)                       # o quanto já acredita nisso
-            v[28 + LISTA_IDEIAS.index(ideia)] = 1.0           # QUAL ideia (cada um tem gostos)
+            v[idx_ideia_aval(LISTA_IDEIAS.index(ideia))] = 1.0   # QUAL ideia (cada um tem gostos)
         return float(self.cerebro.avaliar(v))
 
     def soc_propor_troca(self, o):
@@ -1032,6 +1079,7 @@ class Ser:
                 return False
             o.inv[i] -= 1
             o.mente.lembrar(f"{self.nome} me roubar")
+            o.mente.memoria.guardar("{p} me roubou", self.nome, -0.5, 0.5, {"amigos", "solidao"})
             self._afinidade(o, self, -0.35)
             o.rel[self.id][1] = max(0.0, o.rel[self.id][1] - 0.4)
             self.sim.evento("roubo", f"{self.nome} roubou {ITENS[i]} de {o.nome}{visto}")

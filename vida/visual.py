@@ -20,7 +20,7 @@ from . import mundo as M
 CEL = 18
 MAPA_W, MAPA_H = LARGURA * CEL, ALTURA * CEL
 PAINEL_W = 560
-INFO_H = 190 + 16
+INFO_H = 190 + 32
 TELA_W, TELA_H = MAPA_W + PAINEL_W, MAPA_H + INFO_H
 
 COR_SER = [(40, 200, 255), (60, 120, 255), (255, 80, 200), (255, 70, 70), (120, 230, 120), (255, 200, 60),
@@ -266,8 +266,13 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
     if s.gravidez is not None:
         fam.append(f"GRÁVIDA de {sim.seres[s.gravidez[0]].nome}")
     sd = f"saudade {mt.saudade:.2f}" + (f" de {sim.seres[mt.saudade_de].nome}" if mt.saudade_de is not None else "")
-    _txt(tela, fonte_p, f"{sd}   ciúme {mt.ciume:.2f}   abrigo {s.abrigo():.0%}   " + "  |  ".join(fam), 6, y0 + 142,
-         (255, 180, 200))
+    _txt(tela, fonte_p, f"{sd}   ciúme {mt.ciume:.2f}   medo {mt.medo:.2f}   abrigo {s.abrigo():.0%}   " + "  |  ".join(fam),
+         6, y0 + 142, (255, 180, 200))
+    real, acha, tot = mt.memoria.resumo_verdade()
+    ult = max(mt.memoria.itens, key=lambda m: m.ultima_vez, default=None)
+    lemb = ult.como_ele_lembra() if ult is not None and ult.ultima_vez > -9999 else "-"
+    _txt(tela, fonte_p, f"memórias {tot}: ele acha que viveu {acha}, de verdade viveu {real} (só você sabe)   "
+                        f"última lembrança: {lemb}"[:170], 6, y0 + 158, (180, 220, 255))
 
     # ---- painel lateral ----
     px = MAPA_W + 8
