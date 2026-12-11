@@ -9,7 +9,7 @@ from .ser import Ser
 
 class Simulacao:
     def __init__(self, genomas, semente=None, aprender=True, modo_vida=True, registrar=True, tracos=None,
-                 passados=True):
+                 passados=True, internet=None):
         self.rng = np.random.default_rng(semente)
         self.mundo = Mundo(self.rng)
         self.modo_vida = modo_vida        # True: desmaia e acorda. False (treino): morre.
@@ -26,6 +26,10 @@ class Simulacao:
                 if a is not b:   # a atração inicial é só uma faísca; o resto vem da história vivida juntos
                     atr = np.clip(0.15 + 0.3 * self.compat(a, b) + self.rng.normal(0, 0.2), 0, 1)
                     a.rel[b.id] = np.array([0.0, 0.5, atr])
+        if internet is not None:           # só o Caio tem internet
+            caio = next((s for s in self.seres if s.nome == "Caio"), None)
+            if caio is not None:
+                caio.internet = internet
         if passados:                       # vidas passadas implantadas (só nós sabemos que são falsas)
             for s in self.seres:
                 s.mente.memoria.implantar(s.nome, s.rng)

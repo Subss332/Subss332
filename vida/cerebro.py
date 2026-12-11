@@ -174,6 +174,11 @@ def _linhas_saida(lay):
     return nomes
 
 
+# ação nova que, para o cérebro, nasce parecida com uma que ele já conhece
+# (a internet começa parecendo um livro; a vida dele decide se vale a pena)
+PARENTE = {("acao", "pesquisar"): ("acao", "ler")}
+
+
 def migrar(genoma, lay_antigo, rng):
     novo = layout_atual()
     if lay_antigo == novo:
@@ -206,6 +211,11 @@ def migrar(genoma, lay_antigo, rng):
             p["Wo"][k, :] = rng.normal(0, 0.05, H)
             p["Wo"][k, :hv] = velho["Wo"][lin_v[n]]
             p["bo"][k] = velho["bo"][lin_v[n]]
+        elif n in PARENTE and PARENTE[n] in lin_v:     # novidade parecida com algo que ele já conhece
+            j = lin_v[PARENTE[n]]
+            p["Wo"][k, :] = rng.normal(0, 0.05, H)
+            p["Wo"][k, :hv] = velho["Wo"][j] + rng.normal(0, 0.05, hv)
+            p["bo"][k] = velho["bo"][j]
         elif n[0] == "acao":
             p["bo"][k] = media_bias
     ne = min(N_ENT_AVAL, lay_antigo["n_ent_aval"])

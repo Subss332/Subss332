@@ -20,7 +20,7 @@ from . import mundo as M
 CEL = 18
 MAPA_W, MAPA_H = LARGURA * CEL, ALTURA * CEL
 PAINEL_W = 560
-INFO_H = 190 + 32
+INFO_H = 190 + 48
 TELA_W, TELA_H = MAPA_W + PAINEL_W, MAPA_H + INFO_H
 
 COR_SER = [(40, 200, 255), (60, 120, 255), (255, 80, 200), (255, 70, 70), (120, 230, 120), (255, 200, 60),
@@ -273,6 +273,14 @@ def desenhar(tela, fonte, fonte_p, sim, mon, aba, pausado, sel, tps):
     lemb = ult.como_ele_lembra() if ult is not None and ult.ultima_vez > -9999 else "-"
     _txt(tela, fonte_p, f"memórias {tot}: ele acha que viveu {acha}, de verdade viveu {real} (só você sabe)   "
                         f"última lembrança: {lemb}"[:170], 6, y0 + 158, (180, 220, 255))
+    if s.internet is not None or s.saberes:
+        if s.internet is not None:
+            busca = f'procurando "{s.pesquisa["termo"]}"' if s.pesquisa else "-"
+            net = (f"INTERNET: {s.pesquisas} páginas lidas   agora: {busca}   "
+                   f"palavras que achou: {', '.join(sorted(s.vocab, key=s.vocab.get, reverse=True)[:6])}")
+        else:
+            net = f"sabe {len(s.saberes)} coisa(s) da internet que ouviu de outros"
+        _txt(tela, fonte_p, net[:170], 6, y0 + 174, (150, 255, 200))
 
     # ---- painel lateral ----
     px = MAPA_W + 8

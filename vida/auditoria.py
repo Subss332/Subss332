@@ -62,7 +62,9 @@ if N_ENTRADAS >= 68:
 
 def _mundo(args):
     vetores, semente, ticks = args
-    sim = Simulacao([Genoma(v, np.zeros(5)) for v in vetores], semente=semente, registrar=False)
+    from .evolucao import internet_offline
+    sim = Simulacao([Genoma(v, np.zeros(5)) for v in vetores], semente=semente, registrar=False,
+                    internet=internet_offline())
     tv = defaultdict(list)
     ganho = defaultdict(lambda: np.zeros(N_ACOES))
     entropias = defaultdict(list)
@@ -131,6 +133,11 @@ MEMÓRIA: lembranças voltam sozinhas quando o contexto combina (involuntário, 
   (Caio: perdas no inverno; os outros: infâncias boas) são escritos por nós. O que ele FAZ com a lembrança é dele.
 MEDO: avaliação fixa (ameaça perto x desproteção x lembranças ruins daquilo).
 EFEITO DAS IDEIAS: o que cada ideia faz na mente é fixo, mas proporcional ao quanto ele acredita.
+INTERNET (só o Caio): pesquisar, quando e quanto é escolha do cérebro dele; acreditar no que leu é o juízo
+  dele; contar aos outros e os outros acreditarem é o juízo de cada um. FIXO (a "tradução"): o que ele procura
+  sai do que está na cabeça dele (fome, frio, tristeza, pergunta aberta, lembrança ativa, palavras achadas antes);
+  do texto ele só aproveita palavras ligadas às 13 ideias, a primeira frase (como resposta à pergunta que o
+  levou a pesquisar) e palavras novas. O resto da página ele não consegue usar.
 FRASES: os textos dos pensamentos são modelos prontos; QUANDO e QUAL pensamento surge vem da mente dele.
 """
 

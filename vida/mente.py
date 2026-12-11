@@ -41,7 +41,7 @@ INFINITIVO = {
     "presentear": "dar presentes", "propor_troca": "negociar", "propor_casamento": "pedir alguém em casamento",
     "divorciar": "me separar", "ensinar": "ensinar", "roubar": "roubar", "descansar": "ficar parado",
     "refletir": "pensar na vida", "ler": "ler", "buscar_livro": "procurar livros", "escrever": "escrever",
-    "desabafar": "desabafar", "dar_livro": "emprestar livros", "chorar": "chorar", "orar": "orar", "guardar": "guardar coisas em casa", "intimidade": "ficar junto de alguém", "retirar": "pegar coisas guardadas",
+    "desabafar": "desabafar", "dar_livro": "emprestar livros", "chorar": "chorar", "orar": "orar", "guardar": "guardar coisas em casa", "intimidade": "ficar junto de alguém", "retirar": "pegar coisas guardadas", "pesquisar": "pesquisar na internet",
 }
 DOR = {"fome": "a fome", "sede": "a sede", "energia": "o cansaço", "social": "a solidão",
        "conforto": "o desconforto"}

@@ -62,6 +62,8 @@ ACOES = [
     "guardar", "retirar",
     # vida a dois
     "intimidade",
+    # só quem tem internet (o Caio)
+    "pesquisar",
 ]
 NOME_CRIADOR = "o Criador"          # troque pelo nome que quiser
 A = {n: i for i, n in enumerate(ACOES)}
@@ -101,6 +103,7 @@ FALAS = {
     "guardar": "vou guardar coisas em casa",
     "retirar": "vou pegar coisas que guardei em casa",
     "intimidade": "quero ficar junto de alguém",
+    "pesquisar": "vou procurar na internet",
 }
 
 # ---------------- Os 4 seres ----------------
@@ -114,7 +117,7 @@ CHANCE_CONCEPCAO = 0.25     # por intimidade entre homem e mulher adultos, não 
 MAX_POP = 12                # a fertilidade cai conforme o mundo enche
 
 # ---------------- Cérebro ----------------
-N_ENTRADAS = 81                 # ... + 4 amor/família + 4 memória/medo/verdade
+N_ENTRADAS = 83                 # ... + 4 amor/família + 4 memória/medo/verdade + 2 internet
 N_OCULTOS = 64                  # era 24: mais neurônios
 N_SAIDAS = N_ACOES + N_ITENS * 2 + N_RECEITAS + 3 + 1   # ações | dar | querer | receita | pessoa | valor
 N_IDEIAS_AVAL = 13              # = número de ideias (vida/livros.py confere)

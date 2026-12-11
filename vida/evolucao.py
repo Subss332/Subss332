@@ -26,10 +26,23 @@ else:
     SALVAR_EM = ARQ
 
 
+_NET = None
+
+
+def internet_offline():
+    """No treino a rede não é usada: o Caio só alcança páginas já baixadas (dados/internet_cache.json)."""
+    global _NET
+    if _NET is None:
+        from .internet import Internet
+        _NET = Internet(os.path.join(os.path.dirname(ARQ), "internet_cache.json"), online=False)
+    return _NET
+
+
 def _avaliar(args):
     vetores, tracos, semente, ticks = args
     gen = [Genoma(v, t) for v, t in zip(vetores, tracos)]
-    sim = Simulacao(gen, semente=semente, aprender=True, modo_vida=False, registrar=False)
+    sim = Simulacao(gen, semente=semente, aprender=True, modo_vida=False, registrar=False,
+                    internet=internet_offline())
     sim.rodar(ticks)
     return sim.aptidao(ticks), dict(sim.stats)
 

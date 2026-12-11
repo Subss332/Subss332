@@ -65,6 +65,8 @@ class Lembranca:
         f = self.frase()
         if self.fonte_crida == "ouvida":
             return f'{self.de_quem} me contou: "{f}"'
+        if self.fonte_crida == "internet":
+            return f"Eu lembro: {f}"
         if self.fonte_crida == "sonho":
             return f"Sonhei que {f}"
         return f"Eu lembro: {f}"
@@ -76,6 +78,7 @@ class Memoria:
         self.itens = []
         self.ativa_val = 0.0          # emoção da lembrança que está na cabeça agora (-1..1)
         self.ativa_int = 0.0
+        self.ativa = None             # a lembrança que está na cabeça agora
 
     # ---------------- guardar ----------------
     def guardar(self, nucleo, pessoa, valencia, intensidade, contexto, fonte_real="vivida",
@@ -166,6 +169,7 @@ class Memoria:
             mt.alegria = min(1.0, mt.alegria + 0.2 * peso * m.valencia)
             mt.consolar(0.05 * peso * m.valencia)              # lembrança boa conforta
         self.ativa_val, self.ativa_int = m.valencia, peso
+        self.ativa = m
         mt.pensar_alto(m.como_ele_lembra() + ("..." if m.valencia < 0 else ""), "lembranca")
         # contradição com o mundo: "lembro que fulano morreu"... mas fulano está ali, vivo
         vivo = next((o for o in s.sim.seres if o.nome == m.pessoa and o.vivo), None)

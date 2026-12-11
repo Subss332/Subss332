@@ -70,7 +70,8 @@ def carregar_mundo():
         with open(MUNDO_SALVO, "rb") as f:
             sim = pickle.load(f)
         from vida.config import N_ENTRADAS
-        if sim.seres[0].cerebro.Wi.shape[1] != N_ENTRADAS or not hasattr(sim, "influencias"):
+        if (sim.seres[0].cerebro.Wi.shape[1] != N_ENTRADAS or not hasattr(sim, "influencias")
+                or not hasattr(sim.seres[0], "vocab")):
             raise ValueError("versão antiga")
         return sim
     except Exception as e:
@@ -78,13 +79,27 @@ def carregar_mundo():
         return None
 
 
+def internet_do_caio(args, sim=None):
+    """A internet do Caio (Wikipédia em português, ao vivo). --sem-internet desliga."""
+    from vida.internet import Internet
+    online = not getattr(args, "sem_internet", False)
+    if sim is not None:                       # mundo carregado: a internet dele vem junto
+        caio = next((s for s in sim.seres if s.internet is not None), None)
+        if caio is not None:
+            caio.internet.online = online
+        return None
+    return Internet(os.path.join(PASTA, "internet_cache.json"), online=online)
+
+
 def cmd_viver(args):
     rng = np.random.default_rng(args.semente)
     sim = carregar_mundo() if args.continuar else None
     if sim is not None:
         print(f"Mundo carregado: dia {sim.mundo.dia}")
+        internet_do_caio(args, sim)
     else:
-        sim = Simulacao(escolher_genomas(rng), semente=args.semente, aprender=True, modo_vida=True)
+        sim = Simulacao(escolher_genomas(rng), semente=args.semente, aprender=True, modo_vida=True,
+                        internet=internet_do_caio(args))
     ja_salvos = len(sim.eventos)
 
     total = args.dias * DURACAO_DIA
@@ -131,7 +146,10 @@ def cmd_visual(args):
     rng = np.random.default_rng(args.semente)
     sim = carregar_mundo() if args.continuar else None
     if sim is None:
-        sim = Simulacao(escolher_genomas(rng), semente=args.semente, aprender=True, modo_vida=True)
+        sim = Simulacao(escolher_genomas(rng), semente=args.semente, aprender=True, modo_vida=True,
+                        internet=internet_do_caio(args))
+    else:
+        internet_do_caio(args, sim)
 
     def salvar(s):
         os.makedirs(PASTA, exist_ok=True)
@@ -169,11 +187,13 @@ def main():
     v.add_argument("--sem-terreno", action="store_true", help="mapa totalmente preto, só seres e casas")
     v.add_argument("--continuar", action="store_true", help="continua o mundo salvo")
     v.add_argument("--semente", type=int, default=None)
+    v.add_argument("--sem-internet", action="store_true", help="o Caio fica sem internet")
 
     w = sub.add_parser("visual", help="janela com tabuleiro + painel técnico (precisa de pygame)")
     w.add_argument("--continuar", action="store_true")
     w.add_argument("--teste", type=int, default=None, help="fecha sozinho após N quadros (teste)")
     w.add_argument("--semente", type=int, default=None)
+    w.add_argument("--sem-internet", action="store_true", help="o Caio fica sem internet")
 
     u = sub.add_parser("auditar", help="mede se as decisões vêm da mente/personalidade (livre-arbítrio)")
     u.add_argument("--mundos", type=int, default=24)

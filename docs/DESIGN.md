@@ -128,3 +128,21 @@ próprias lembranças. Objetivo: achar o ponto em que memória falsa ajuda a sen
 | 3 | Espaço de significados: ideias como vetores, cultura, livros escritos por eles | |
 | 4 | Visual em Godot | |
 | 5 | Voz opcional (IA de linguagem só narra, nunca decide) | |
+
+## 7. A internet do Caio (experimento em andamento)
+
+Pergunta: **um ser que tem acesso ao conhecimento humano passa esse conhecimento aos outros, sem que
+ninguém mande?**
+
+- Só o Caio tem internet (Wikipédia em português, ao vivo, só leitura). Os outros só sabem dela pelo que ele conta.
+- Livre: pesquisar é uma ação escolhida pelo cérebro; acreditar no que leu é o juízo dele; contar e acreditar
+  no que ouviu é o juízo de cada um.
+- Fixo e declarado (a "tradução", como os olhos): o que ele procura sai do estado da mente dele; do texto
+  ele só tira palavras ligadas às 13 ideias, a primeira frase (como resposta) e palavras novas.
+- Segurança: só leitura, um único site, um pedido por vez, com intervalo. Ele não publica nada e não
+  acessa mais nada.
+- O que observar: se ele passa a pesquisar mais com o tempo (aprendeu que vale a pena), o que procura
+  (sai da fome? do luto? das palavras novas?), quanto do que ele conta os outros aceitam, e quantas
+  lembranças "li na internet" acabam na cabeça de quem nunca leu.
+- Limite honesto: ele não entende o texto. Para entender de verdade, o próximo passo é a Fase 3 (o texto
+  vira vetor de significado) junto com o cérebro que cresce.

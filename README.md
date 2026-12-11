@@ -199,6 +199,31 @@ ela veio**, com uma certeza que apaga com o tempo. A verdade fica registrada só
 O plano completo do projeto (arquitetura Rust + PyTorch, sentimentos em três níveis, experimento de
 memória) está em [`docs/DESIGN.md`](docs/DESIGN.md).
 
+## A internet do Caio
+
+Só o **Caio** tem internet: a **Wikipédia em português, ao vivo**. Ele tem uma ação nova, **pesquisar**.
+
+- **Pesquisar, quando e quantas vezes é escolha do cérebro dele.** Ninguém manda ele pesquisar.
+- **O que ele procura** vem do que está na cabeça dele naquele momento: a fome, o frio, a tristeza,
+  a saudade, o medo, a pergunta que não sai da cabeça, a lembrança que voltou, e as **palavras que ele
+  achou em páginas anteriores**. O vocabulário dele cresce sozinho: quanto mais curioso, mais ele segue
+  as palavras novas.
+- **Ele não entende português de verdade.** Do texto, ele aproveita três coisas:
+  1. palavras ligadas às ideias do mundo dele (morte, perda, amor, medo...), que o fazem pensar naquela
+     ideia; o juízo dele decide se acredita;
+  2. a **primeira frase** da página, que pode virar a resposta para a pergunta que o levou a pesquisar;
+  3. palavras novas para as próximas buscas.
+  O resto da página (física, história...) ele não consegue usar, porque não tem ligação com a vida dele.
+- **Ele conta para os outros** nas conversas (o curioso fala mais disso). Quem ouve decide se acredita
+  (juízo dele). Quem acreditou guarda como lembrança "o Caio me contou..." e também pode contar adiante.
+  Com o tempo a origem apaga, e **alguém pode passar a lembrar que ele mesmo leu na internet**. Isso é
+  Memória e Verdade acontecendo sozinho.
+- No visual, a linha verde do painel mostra quantas páginas ele leu, o que está procurando agora e as
+  palavras que achou. Os eventos `[internet]` mostram cada busca e cada vez que ele conta algo.
+- As páginas lidas ficam em `dados/internet_cache.json`. **No treino não há rede**: o Caio só alcança as
+  páginas desse arquivo, e a evolução descobre se pesquisar ajuda a viver.
+- Para jogar sem internet: `python main.py visual --sem-internet`.
+
 ## O Criador (você)
 
 Perto de onde os seres nascem existe o livro **"Palavras do Criador"**: *"Vocês não estão sós.
@@ -224,6 +249,7 @@ vida/cerebro.py     genoma + rede neural + aprendizado
 vida/ser.py         o ser: percepção, corpo, ações, relações
 vida/mente.py       emoções, crenças, perguntas, conclusões
 vida/livros.py      livros e ideias
+vida/internet.py    a internet do Caio (Wikipédia ao vivo + a "tradução" para o mundo deles)
 vida/simulacao.py   junta tudo e roda o tempo
 vida/evolucao.py    algoritmo genético (treino evolutivo)
 vida/auditoria.py   auditoria do livre-arbítrio (testes causais + inventário do que é lei fixa)

@@ -16,6 +16,7 @@ from .cerebro import idx_ideia_aval, Cerebro, SL_DAR, SL_QUERER, SL_RECEITA, SL_
 from .mente import Mente, RESPONDE, EXISTENCIAIS, clip01
 from .livros import N_IDEIAS, LISTA_IDEIAS, Livro
 from . import mundo as M
+from . import internet as NET
 
 TIPOS_RECURSO = [M.AGUA, M.ARVORE, M.ROCHA, M.ARBUSTO, M.OURO]
 ACAO_RECURSO = {A["obter_agua"]: M.AGUA, A["obter_madeira"]: M.ARVORE, A["obter_pedra"]: M.ROCHA,
@@ -78,6 +79,13 @@ class Ser:
         self.filhos = []
         self.nasceu = sim.mundo.tick
         self.gravidez = None                  # (id do pai, tick em que começou)
+        # internet (só o Caio recebe uma; ver vida/internet.py)
+        self.internet = None
+        self.pesquisa = None                  # a página que ele está procurando / lendo
+        self.vocab = {}                       # palavras que ele encontrou na internet -> interesse
+        self.saberes = []                     # (lembrança, pergunta ligada): o que leu e pode contar
+        self.pesquisas = 0
+        self.paginas_lidas = set()
         self.mente = Mente(self)
         self.ver()
 
@@ -196,6 +204,9 @@ class Ser:
         x[77], x[78] = mt.memoria.ativa_val, mt.memoria.ativa_int   # a lembrança que está na cabeça
         x[79] = mt.medo
         x[80] = float("verdade" in mt.perguntas)             # duvidando das próprias lembranças
+        x[81] = float(self.internet is not None)             # tem internet (só o Caio)
+        p = self.pesquisa
+        x[82] = float(p is not None and p["res"] is not None and "erro" not in p["res"])  # página aberta
         return x
 
     def avaliar_medo(self):
@@ -337,6 +348,7 @@ class Ser:
         m[A["escrever"]] = self.escrevendo is not None or (self.inv[IDX["papel"]] > 0 and tem_o_que_dizer)
         m[A["desabafar"]] = tem
         m[A["dar_livro"]] = tem and len(self.livros) > 0
+        m[A["pesquisar"]] = self.internet is not None
         return m
 
     def agir(self):
@@ -828,6 +840,101 @@ class Ser:
         self.sim.evento("escreveu", f"{self.nome} ESCREVEU o livro '{titulo}'")
         return True
 
+    # ---------- internet (só o Caio) ----------
+    def acao_pesquisar(self):
+        """Pesquisar é escolha dele. O QUE ele procura vem do que está na cabeça dele (vida/internet.py)."""
+        if self.internet is None:
+            return False
+        if self.pesquisa is None:
+            termo, chave = NET.escolher_termo(self)
+            self.pesquisa = {"termo": termo, "chave": chave, "res": None}
+            self.sim.evento("internet", f'{self.nome} foi procurar na internet: "{termo}"')
+        p = self.pesquisa
+        self.nec[ENERGIA] -= 0.001
+        if p["res"] is None:
+            p["res"] = self.internet.pedir(p["termo"])
+            if p["res"] is None:
+                return True                       # a página ainda está carregando
+        if "erro" in p["res"]:
+            self.sim.evento("internet", f'{self.nome} procurou "{p["termo"]}", mas {p["res"]["erro"]}')
+            self.pesquisa = None
+            return False
+        self.pesquisa = None                       # a página é curta (só a introdução): lê na hora
+        self._absorver_pagina(p["termo"], p["chave"], p["res"])
+        return True
+
+    def _absorver_pagina(self, termo, chave, res):
+        mt = self.mente
+        tit, txt = res["titulo"], res["texto"]
+        frase = NET.primeira_frase(txt)
+        self.pesquisas += 1
+        self.sim.contar("pesquisa")
+        cur = self.tracos["curiosidade"]
+        if tit in self.paginas_lidas:                     # já leu: não é descoberta, só relembra
+            self.sim.evento("internet", f'{self.nome} releu "{tit}" na internet')
+            self.bonus += 0.02 * cur
+            for ideia in sorted(NET.ideias_no_texto(txt))[:3]:
+                mt.reforcar(ideia, 0.05)
+            if chave and chave in mt.perguntas:
+                mt.receber_conclusao(chave, frase, livro=True,
+                                     fala=f'Li de novo na internet: "{frase}" ...acho que isso responde.')
+            return
+        self.paginas_lidas.add(tit)
+        self.sim.evento("internet", f'{self.nome} pesquisou "{termo}" e leu "{tit}": {frase}')
+        self.bonus += 0.1 + 0.3 * cur                     # o prazer de descobrir (para quem é curioso)
+        mt.sentido = clip01(mt.sentido + 0.03)
+        ctx = {"internet"} | {t for t, w in NET.PALAVRA_CONTEXTO.items() if w == termo}
+        lb = mt.memoria.guardar(f'li na internet, em "{tit}": {frase}', None, 0.2 + 0.3 * cur, 0.5, ctx,
+                                fonte_real="internet", fonte_crida="internet")
+        self.saberes.append((lb, chave, frase))
+        del self.saberes[:-20]
+        # 1) ideias do mundo deles que aparecem no texto: chegam como um livro (o juízo dele decide)
+        achou = NET.ideias_no_texto(txt)
+        for ideia in sorted(achou, key=lambda i: -achou[i])[:3]:
+            mt.receber_ideia(ideia, f'Lendo sobre "{tit}" na internet, pensei', livro=True,
+                             intensidade=min(1.0, 0.25 * achou[ideia]), origem="internet")
+        # 2) a pergunta que o levou a pesquisar: a primeira frase pode virar a resposta dele
+        if chave and chave in mt.perguntas:
+            mt.receber_conclusao(chave, frase, livro=True,
+                                 fala=f'Li na internet: "{frase}" ...acho que isso responde.')
+        # 3) palavras novas: o vocabulário dele cresce, e as próximas buscas podem seguir por elas
+        for w in list(self.vocab):
+            self.vocab[w] *= 0.9
+        if termo in self.vocab:
+            self.vocab[termo] *= 0.5                     # já foi atrás disso
+        for w in NET.palavras_novas(txt, set(self.vocab) | {termo}):
+            self.vocab[w] = 1.0
+        if len(self.vocab) > 40:
+            for w in sorted(self.vocab, key=self.vocab.get)[:len(self.vocab) - 40]:
+                del self.vocab[w]
+
+    def contar_saber(self, o):
+        """Contar a alguém o que leu (ou o que ouviu de quem leu). O OUTRO decide se acredita."""
+        sabe = {x.nucleo for x in o.mente.memoria.itens}
+        novos = [s for s in self.saberes if s[0].nucleo not in sabe]
+        if not novos:
+            return False                          # o outro já sabe tudo o que ele sabe
+        lb, chave, frase = novos[int(self.rng.integers(len(novos)))]
+        p = o.convencimento("conclusao", de=self)
+        ok = bool(self.rng.random() < p)
+        self.sim.influencia(o, "saber", p, "aceitou" if ok else "rejeitou", self, fonte="pessoa")
+        if not ok:
+            if ("saber", self.id) not in o.mente.ja_disse:
+                o.mente.ja_disse.add(("saber", self.id))
+                o.mente.pensar_alto(f"{self.nome} vive falando dessa tal internet... não sei se acredito.", "rejeicao")
+            return False
+        novo = o.mente.memoria.ouvir(lb, self, o.tracos["empatia"])
+        if novo is None:
+            return False
+        o.saberes.append((novo, chave, frase))
+        del o.saberes[:-20]
+        self.sim.contar("saber_passado")
+        self.sim.evento("internet", f'{self.nome} contou a {o.nome}: "{lb.frase()}"')
+        if chave and chave in o.mente.perguntas:
+            o.mente.receber_conclusao(chave, frase, de=self,
+                                      fala=f'{self.nome} me contou o que leu: "{frase}"')
+        return True
+
     # ---------- sociais ----------
     def _social(self, nome):
         o = self.alvo_social
@@ -871,6 +978,8 @@ class Ser:
             ideia = max(sorted(mt.ideias), key=mt.f)
             if self.rng.random() < 0.1 * mt.f(ideia):
                 o.mente.receber_ideia(ideia, f"{self.nome} me falou", de=self, intensidade=0.3)
+        if self.saberes and self.rng.random() < 0.1 + 0.2 * self.tracos["curiosidade"]:
+            self.contar_saber(o)                  # contar o que leu (o curioso fala mais disso)
         return True
 
     def soc_desabafar(self, o):
