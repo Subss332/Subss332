@@ -102,7 +102,8 @@ class Internet:
     def pedir(self, termo):
         """Pede uma página. Devolve o resultado se já tiver; senão começa a buscar e devolve None."""
         if termo in self.cache:
-            return self.cache[termo]
+            r = self.cache[termo]
+            return {"erro": "só achou uma lista de páginas"} if lista(r.get("texto", "")) else r
         with self._trava:
             if termo in self._prontos:
                 return self._prontos.pop(termo)
@@ -118,7 +119,7 @@ class Internet:
             time.sleep(espera)
         self._ultimo = time.time()
         q = urllib.parse.urlencode({"action": "query", "generator": "search", "gsrsearch": termo,
-                                    "gsrlimit": 1, "prop": "extracts", "exintro": 1, "explaintext": 1,
+                                    "gsrlimit": 3, "prop": "extracts", "exintro": 1, "explaintext": 1,
                                     "format": "json", "formatversion": 2})
         try:
             for tentativa in range(3):           # a Wikipédia pede calma às vezes (erro 429)
@@ -131,8 +132,9 @@ class Internet:
                     if e.code != 429 or tentativa == 2:
                         raise
                     time.sleep(5 * (tentativa + 1))
-            paginas = dados.get("query", {}).get("pages", [])
-            if paginas and paginas[0].get("extract"):
+            paginas = sorted(dados.get("query", {}).get("pages", []), key=lambda p: p.get("index", 99))
+            paginas = [p for p in paginas if p.get("extract") and not lista(p["extract"])]
+            if paginas:
                 res = {"titulo": paginas[0]["title"], "texto": paginas[0]["extract"][:3000]}
                 self.cache[termo] = res
                 self._gravar()
@@ -190,6 +192,12 @@ def escolher_termo(ser):
     pesos = [max(1e-3, p) for _, p, _ in c]
     k = ser.rng.choice(len(c), p=[p / sum(pesos) for p in pesos])
     return c[k][0], c[k][2]
+
+
+def lista(texto):
+    """Página de desambiguação ("X pode referir-se a:"): não tem conteúdo."""
+    t = texto.strip()
+    return not t or "pode referir-se" in t[:200] or "pode significar" in t[:200] or t.split("\n")[0].endswith(":")
 
 
 def primeira_frase(texto):
